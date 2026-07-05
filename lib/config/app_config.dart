@@ -1,0 +1,40 @@
+/// API and app configuration — display name matches Auth0App (InSafeHands).
+class AppConfig {
+  AppConfig._();
+
+  static const String appName = 'InSafeHands';
+  static const String welcomeTitle = 'IN Safe Hands';
+
+  /// EHS Test Site API
+  static const String apiUrl =
+      'https://unmgk76c52gzabgnonvcfufaim0tsxfq.lambda-url.us-east-1.on.aws/api/';
+
+  static const bool isOnMfa = false;
+
+  static const String userLoginUrl = 'User/WebLogin';
+  static const String dashboardUrl = 'Dashboard/apkdashboard';
+  static const String notificationUrl = 'Notification';
+  static const String reportsUrl = 'Reports';
+  static const String reportsGetUrl = 'Reports/getReport';
+  static String reportingUsersByUserId(int userId) =>
+      'User/getReportsingUsersByUserId/$userId';
+  static const String userUrl = 'User';
+  static const String userProfileUrl = 'User/Profile';
+  static String userGetById(int id) => 'User/GetById/$id';
+  static const String inspectionUrl = 'Inspection';
+  static const String suggestionUrl = 'Suggestion';
+  static const String nearMissUrl = 'NearMiss';
+  static const String permitUrl = 'Permit';
+  static const String toolboxTalkUrl = 'ToolboxTalk';
+  static const String safetyImprovementUrl = 'SafetyImprovment';
+  static const String checkListServiceUrl = 'CheckListService';
+  static const String walkTalkAreaUrl = 'WalkTalkArea';
+  static const String projectMappingUrl = 'ProjectMapping';
+  static const String projectMappingByUserUrl = 'ProjectMapping/getByUserId/';
+  static const String activityGroupUrl = 'ActivityGroup';
+  static const String usersByRoleUrl = 'User/GetByRoleId/';
+  static const String createPath = '/Create';
+  static const String updatePath = '/Update';
+  static const String getByIdPath = '/GetById/';
+  static const String notificationsByUserUrl = 'Notification/GetByUserId/';
+}

@@ -1,0 +1,431 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:insafehands/config/app_config.dart';
+import 'package:insafehands/models/user.dart';
+
+class ReportSearchResult {
+  const ReportSearchResult({
+    required this.records,
+    required this.totalRecords,
+  });
+
+  final List<Map<String, dynamic>> records;
+  final int totalRecords;
+}
+
+class ApiResponse<T> {
+  const ApiResponse({
+    required this.status,
+    this.message,
+    this.data,
+  });
+
+  final int status;
+  final String? message;
+  final T? data;
+
+  bool get isSuccess => status == 200;
+}
+
+class ApiService {
+  ApiService({http.Client? client}) : _client = client ?? http.Client();
+
+  final http.Client _client;
+
+  Uri _uri(String path) => Uri.parse('${AppConfig.apiUrl}$path');
+
+  Future<ApiResponse<User>> login(String userName) async {
+    final response = await _client.post(
+      _uri(AppConfig.userLoginUrl),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userName': userName.toLowerCase().trim(),
+        'password': '',
+        'ssdToken': '',
+        'deviceIp': '',
+      }),
+    );
+
+    final body = _decode(response.body);
+    final status = body['status'] is int
+        ? body['status'] as int
+        : response.statusCode;
+    final message = body['message']?.toString();
+
+    if (status == 200 && body['data'] is Map<String, dynamic>) {
+      return ApiResponse(
+        status: status,
+        message: message,
+        data: User.fromJson(body['data'] as Map<String, dynamic>),
+      );
+    }
+
+    return ApiResponse(status: status, message: message ?? 'Login failed');
+  }
+
+  Future<ApiResponse<User>> getUserById(int id) async {
+    final response = await _client.get(
+      _uri(AppConfig.userGetById(id)),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+    );
+
+    final body = _decode(response.body);
+    final status = body['status'] is int
+        ? body['status'] as int
+        : response.statusCode;
+
+    Map<String, dynamic>? userMap;
+    if (body['data'] is Map<String, dynamic>) {
+      userMap = body['data'] as Map<String, dynamic>;
+    } else if (body.isNotEmpty && body['id'] != null) {
+      userMap = body;
+    }
+
+    if (userMap != null && (status == 200 || response.statusCode == 200)) {
+      return ApiResponse(
+        status: 200,
+        data: User.fromJson(userMap),
+      );
+    }
+
+    return ApiResponse(
+      status: status,
+      message: body['message']?.toString() ?? 'Unable to load profile',
+    );
+  }
+
+  Future<ApiResponse<User>> saveProfile(User user) async {
+    final response = await _client.put(
+      _uri(AppConfig.userProfileUrl),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(user.toJson()),
+    );
+
+    final body = _decode(response.body);
+    final status = body['status'] is int
+        ? body['status'] as int
+        : response.statusCode;
+    final message = body['message']?.toString();
+
+    if (status == 200) {
+      final data = body['data'];
+      if (data is Map<String, dynamic>) {
+        return ApiResponse(
+          status: status,
+          message: message,
+          data: User.fromJson(data),
+        );
+      }
+      return ApiResponse(status: status, message: message, data: user);
+    }
+
+    return ApiResponse(status: status, message: message ?? 'Save failed');
+  }
+
+  Future<ApiResponse<List<dynamic>>> getDashboardCounts({
+    required int userId,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final now = DateTime.now();
+    final response = await _client.post(
+      _uri(AppConfig.dashboardUrl),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userId': userId,
+        'startDate': (startDate ?? now).toIso8601String(),
+        'endDate': (endDate ?? now).toIso8601String(),
+      }),
+    );
+
+    final body = _decode(response.body);
+    final status = body['status'] is int
+        ? body['status'] as int
+        : response.statusCode;
+
+    if (status == 200 && body['data'] is List) {
+      return ApiResponse(
+        status: status,
+        data: List<dynamic>.from(body['data'] as List),
+      );
+    }
+
+    return ApiResponse(
+      status: status,
+      message: body['message']?.toString(),
+      data: const [],
+    );
+  }
+
+  Future<ApiResponse<List<Map<String, dynamic>>>> getReportingUsers(
+    int userId,
+  ) async {
+    final response = await _client.get(
+      _uri(AppConfig.reportingUsersByUserId(userId)),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is List) {
+      return ApiResponse(
+        status: 200,
+        data: decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList(),
+      );
+    }
+
+    final body = _decode(response.body);
+    if (body['data'] is List) {
+      return ApiResponse(
+        status: 200,
+        data: (body['data'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList(),
+      );
+    }
+
+    final status = body['status'] is int
+        ? body['status'] as int
+        : response.statusCode;
+    return ApiResponse(
+      status: status,
+      message: body['message']?.toString(),
+      data: const [],
+    );
+  }
+
+  Future<ApiResponse<ReportSearchResult>> searchReports(
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _client.post(
+      _uri(AppConfig.reportsGetUrl),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(payload),
+    );
+
+    final body = _decode(response.body);
+    final status = body['status'] is int
+        ? body['status'] as int
+        : response.statusCode;
+
+    if (status == 200 && body['data'] is Map) {
+      final data = Map<String, dynamic>.from(body['data'] as Map);
+      final records = data['records'] is List
+          ? (data['records'] as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList()
+          : <Map<String, dynamic>>[];
+      return ApiResponse(
+        status: status,
+        message: body['message']?.toString(),
+        data: ReportSearchResult(
+          records: records,
+          totalRecords: _asInt(data['totalRecords']),
+        ),
+      );
+    }
+
+    return ApiResponse(
+      status: status,
+      message: body['message']?.toString() ?? 'Unable to load reports',
+    );
+  }
+
+  static int _asInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  Future<ApiResponse<List<Map<String, dynamic>>>> getProjectsByUser(
+    int userId,
+  ) async {
+    final response = await _client.get(
+      _uri('${AppConfig.projectMappingByUserUrl}$userId'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+
+    final body = _decode(response.body);
+    final status = body['status'] is int
+        ? body['status'] as int
+        : response.statusCode;
+
+    if (status == 200 && body['data'] is List) {
+      final list = (body['data'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      return ApiResponse(status: status, data: list);
+    }
+
+    return ApiResponse(
+      status: status,
+      message: body['message']?.toString(),
+      data: const [],
+    );
+  }
+
+  Future<ApiResponse<List<Map<String, dynamic>>>> getActivityGroups() async {
+    final response = await _client.get(
+      _uri(AppConfig.activityGroupUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
+  Future<ApiResponse<List<Map<String, dynamic>>>> getUsersByRole(
+    int roleId,
+  ) async {
+    final response = await _client.get(
+      _uri('${AppConfig.usersByRoleUrl}$roleId'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
+  Future<ApiResponse<dynamic>> createModule({
+    required String apiBase,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _uri('$apiBase${AppConfig.createPath}'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode(payload),
+    );
+
+    return _mutationResponse(response);
+  }
+
+  Future<ApiResponse<dynamic>> updateModule({
+    required String apiBase,
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.put(
+      _uri('$apiBase${AppConfig.updatePath}'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode(payload),
+    );
+
+    return _mutationResponse(response);
+  }
+
+  /// Fetch a single module record, e.g. `WalkTalkArea/GetById/12`.
+  Future<ApiResponse<Map<String, dynamic>>> getModuleById(String path) async {
+    final response = await _client.get(
+      _uri(path),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+
+    final body = _decode(response.body);
+    final status = body['status'] is int
+        ? body['status'] as int
+        : response.statusCode;
+
+    Map<String, dynamic>? record;
+    final data = body['data'];
+    if (data is Map) {
+      record = Map<String, dynamic>.from(data);
+    } else if (body.containsKey('id')) {
+      record = Map<String, dynamic>.from(body);
+    }
+
+    return ApiResponse(
+      status: status,
+      message: body['message']?.toString(),
+      data: record,
+    );
+  }
+
+  ApiResponse<dynamic> _mutationResponse(http.Response response) {
+    final body = _decode(response.body);
+    final status = body['status'] is int
+        ? body['status'] as int
+        : response.statusCode;
+
+    String? message = body['message']?.toString();
+    if ((message == null || message.isEmpty) && body['errors'] is Map) {
+      final errors = body['errors'] as Map;
+      message = errors.values
+          .map((e) => e is List ? e.join(', ') : e.toString())
+          .join('\n');
+    }
+    if ((message == null || message.isEmpty) && body['title'] != null) {
+      message = body['title'].toString();
+    }
+
+    return ApiResponse(
+      status: status,
+      message: message,
+      data: body['data'],
+    );
+  }
+
+  Future<ApiResponse<List<Map<String, dynamic>>>> getNotifications(
+    int userId,
+  ) async {
+    final response = await _client.get(
+      _uri('${AppConfig.notificationsByUserUrl}$userId'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
+  /// Module submission history by user.
+  /// [path] is the full path after api base, e.g. `Suggestion/GetByUser/12/0`.
+  Future<ApiResponse<List<Map<String, dynamic>>>> getModuleSubmissions(
+    String path,
+  ) async {
+    final response = await _client.get(
+      _uri(path),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
+  ApiResponse<List<Map<String, dynamic>>> _listResponse(http.Response response) {
+    final status = response.statusCode;
+    if (response.body.isEmpty) {
+      return ApiResponse(status: status, data: const []);
+    }
+
+    final decoded = jsonDecode(response.body);
+    List<dynamic> list = const [];
+
+    if (decoded is List) {
+      list = decoded;
+    } else if (decoded is Map<String, dynamic>) {
+      final data = decoded['data'];
+      if (data is List) {
+        list = data;
+      } else if (decoded['status'] is int && decoded['status'] != 200) {
+        return ApiResponse(
+          status: decoded['status'] as int,
+          message: decoded['message']?.toString(),
+          data: const [],
+        );
+      }
+    }
+
+    return ApiResponse(
+      status: status,
+      data: list
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> _decode(String body) {
+    if (body.isEmpty) return {};
+    final decoded = jsonDecode(body);
+    if (decoded is Map<String, dynamic>) return decoded;
+    return {'data': decoded};
+  }
+}

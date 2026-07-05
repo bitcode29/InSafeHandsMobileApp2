@@ -1,0 +1,76 @@
+import 'dart:convert';
+
+/// Helpers for roles/users embedded on project mapping records.
+class ProjectUsers {
+  static int asInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static List<Map<String, dynamic>> usersOf(
+    List<Map<String, dynamic>> projects,
+    int projectId,
+  ) {
+    for (final project in projects) {
+      if (asInt(project['id']) != projectId) continue;
+      final users = project['usersLst'];
+      if (users is List) {
+        return users
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    }
+    return const [];
+  }
+
+  /// Unique role rows for dropdown (role + designation).
+  static List<Map<String, dynamic>> rolesFromUsers(
+    List<Map<String, dynamic>> users,
+  ) {
+    final seen = <int>{};
+    final roles = <Map<String, dynamic>>[];
+    for (final user in users) {
+      final role = asInt(user['role']);
+      if (role <= 0 || seen.contains(role)) continue;
+      seen.add(role);
+      roles.add({
+        'role': role,
+        'designation': user['designation']?.toString() ?? 'Role $role',
+      });
+    }
+    return roles;
+  }
+
+  static List<Map<String, dynamic>> usersForRole(
+    List<Map<String, dynamic>> users,
+    int roleId,
+  ) {
+    return users.where((u) => asInt(u['role']) == roleId).toList();
+  }
+
+  static String userLabel(Map<String, dynamic> user) {
+    final first = user['firstName']?.toString() ?? '';
+    final last = user['lastName']?.toString() ?? '';
+    final name = '$first $last'.trim();
+    return name.isEmpty ? 'User ${asInt(user['id'])}' : name;
+  }
+}
+
+class Base64Image {
+  static bool hasData(String? value) =>
+      value != null && value.trim().isNotEmpty;
+
+  static List<int>? decode(String? value) {
+    if (!hasData(value)) return null;
+    try {
+      var raw = value!.trim();
+      if (raw.contains(',')) {
+        raw = raw.split(',').last;
+      }
+      return base64Decode(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+}
