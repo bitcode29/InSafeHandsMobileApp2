@@ -296,20 +296,75 @@ class ModuleExtendedFields extends StatelessWidget {
     );
   }
 
+  List<Map<String, dynamic>> _rolesForAssignment() {
+    final roles = ProjectUsers.rolesFromUsers(_projectUsers);
+    final savedRole = _roleValue();
+    if (savedRole > 0 &&
+        !roles.any((r) => ProjectUsers.asInt(r['role']) == savedRole)) {
+      roles.add({
+        'role': savedRole,
+        'designation': existingItem?['assignUserRoleName']?.toString() ??
+            existingItem?['designation']?.toString() ??
+            'Role $savedRole',
+      });
+    }
+    return roles;
+  }
+
+  List<Map<String, dynamic>> _assigneesForRole() {
+    final users = ProjectUsers.usersForRole(_projectUsers, _roleValue());
+    final savedId = formState.assignToId;
+    if (savedId > 0 &&
+        !users.any((u) => ProjectUsers.asInt(u['id']) == savedId)) {
+      final fullName = existingItem?['assignToName']?.toString() ??
+          existingItem?['assignUserName']?.toString() ??
+          '';
+      final parts = fullName.trim().split(RegExp(r'\s+'));
+      users.insert(0, {
+        'id': savedId,
+        'firstName': parts.isNotEmpty ? parts.first : 'User',
+        'lastName': parts.length > 1 ? parts.sublist(1).join(' ') : '$savedId',
+      });
+    }
+    return users;
+  }
+
   Widget _buildAssignmentFields() {
+    final roleItems = _rolesForAssignment()
+        .map(
+          (r) => DropdownMenuItem<int>(
+            value: ProjectUsers.asInt(r['role']),
+            child: Text(r['designation']?.toString() ?? 'Role'),
+          ),
+        )
+        .toList();
+    final roleValues = roleItems.map((item) => item.value).whereType<int>();
+    final selectedRole = ProjectUsers.dropdownValue(
+      _roleValue() == 0 ? null : _roleValue(),
+      roleValues,
+    );
+
+    final assigneeItems = _assigneesForRole()
+        .map(
+          (u) => DropdownMenuItem<int>(
+            value: ProjectUsers.asInt(u['id']),
+            child: Text(ProjectUsers.userLabel(u)),
+          ),
+        )
+        .toList();
+    final assigneeValues =
+        assigneeItems.map((item) => item.value).whereType<int>();
+    final selectedAssignee = ProjectUsers.dropdownValue(
+      formState.assignToId == 0 ? null : formState.assignToId,
+      assigneeValues,
+    );
+
     return Column(
       children: [
         _dropdown<int>(
           label: 'Assign to User Type *',
-          value: _roleValue() == 0 ? null : _roleValue(),
-          items: ProjectUsers.rolesFromUsers(_projectUsers)
-              .map(
-                (r) => DropdownMenuItem<int>(
-                  value: ProjectUsers.asInt(r['role']),
-                  child: Text(r['designation']?.toString() ?? 'Role'),
-                ),
-              )
-              .toList(),
+          value: selectedRole,
+          items: roleItems,
           onChanged: (value) {
             if (kind == ModuleKind.toolboxTalk || kind == ModuleKind.walkAndTalk) {
               formState.assignUserRoleId = value ?? 0;
@@ -323,15 +378,8 @@ class ModuleExtendedFields extends StatelessWidget {
         const SizedBox(height: 12),
         _dropdown<int>(
           label: 'Assign To *',
-          value: formState.assignToId == 0 ? null : formState.assignToId,
-          items: ProjectUsers.usersForRole(_projectUsers, _roleValue())
-              .map(
-                (u) => DropdownMenuItem<int>(
-                  value: ProjectUsers.asInt(u['id']),
-                  child: Text(ProjectUsers.userLabel(u)),
-                ),
-              )
-              .toList(),
+          value: selectedAssignee,
+          items: assigneeItems,
           onChanged: (value) {
             formState.assignToId = value ?? 0;
             onChanged();
@@ -425,6 +473,18 @@ class ModuleExtendedFields extends StatelessWidget {
     required List<DropdownMenuItem<T>> items,
     required ValueChanged<T?> onChanged,
   }) {
+    final seen = <T>{};
+    final uniqueItems = <DropdownMenuItem<T>>[];
+    for (final item in items) {
+      if (item.value == null) continue;
+      if (seen.add(item.value as T)) {
+        uniqueItems.add(item);
+      }
+    }
+
+    final optionValues = uniqueItems.map((item) => item.value).whereType<T>();
+    final safeValue = ProjectUsers.dropdownValue(value, optionValues);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -437,7 +497,8 @@ class ModuleExtendedFields extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<T>(
-          initialValue: value,
+          key: ValueKey('$label-$safeValue-${uniqueItems.length}'),
+          initialValue: safeValue,
           isExpanded: true,
           decoration: InputDecoration(
             filled: true,
@@ -448,7 +509,7 @@ class ModuleExtendedFields extends StatelessWidget {
             ),
           ),
           hint: Text('Select ${label.replaceAll(' *', '')}'),
-          items: items,
+          items: uniqueItems,
           onChanged: onChanged,
         ),
       ],

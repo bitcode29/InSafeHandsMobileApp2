@@ -4,6 +4,8 @@ class AppConfig {
 
   static const String appName = 'InSafeHands';
   static const String welcomeTitle = 'IN Safe Hands';
+  static const String appVersion = '1.0.0.1';
+  static String get versionLabel => 'Version $appVersion';
 
   /// EHS Test Site API
   static const String apiUrl =
@@ -37,4 +39,5 @@ class AppConfig {
   static const String updatePath = '/Update';
   static const String getByIdPath = '/GetById/';
   static const String notificationsByUserUrl = 'Notification/GetByUserId/';
+  static const String precautionsUrl = 'Precautions';
 }

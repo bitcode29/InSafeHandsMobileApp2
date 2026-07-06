@@ -272,6 +272,14 @@ class ApiService {
     );
   }
 
+  Future<ApiResponse<List<Map<String, dynamic>>>> getPrecautions() async {
+    final response = await _client.get(
+      _uri(AppConfig.precautionsUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
   Future<ApiResponse<List<Map<String, dynamic>>>> getActivityGroups() async {
     final response = await _client.get(
       _uri(AppConfig.activityGroupUrl),

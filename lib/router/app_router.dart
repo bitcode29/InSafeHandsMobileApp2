@@ -14,6 +14,7 @@ import 'package:insafehands/screens/profile/profile_screen.dart';
 import 'package:insafehands/screens/reports/reports_screen.dart';
 import 'package:insafehands/screens/sign_in/sign_in_screen.dart';
 import 'package:insafehands/screens/splash/splash_screen.dart';
+import 'package:insafehands/screens/work_permit/create_work_permit_screen.dart';
 
 GoRoute _moduleRoutes(ModuleKind kind) {
   return GoRoute(
@@ -28,6 +29,11 @@ GoRoute _moduleRoutes(ModuleKind kind) {
           final initialItem = state.extra is Map<String, dynamic>
               ? state.extra as Map<String, dynamic>
               : null;
+          if (kind == ModuleKind.workPermit) {
+            return NoTransitionPage(
+              child: CreateWorkPermitScreen(initialItem: initialItem),
+            );
+          }
           return NoTransitionPage(
             child: CreateModuleScreen(
               kind: kind,

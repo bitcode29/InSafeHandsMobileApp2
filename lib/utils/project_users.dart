@@ -42,11 +42,34 @@ class ProjectUsers {
     return roles;
   }
 
+  static int roleOf(Map<String, dynamic> user) {
+    final role = asInt(user['role']);
+    if (role > 0) return role;
+    return asInt(user['roleId']);
+  }
+
   static List<Map<String, dynamic>> usersForRole(
     List<Map<String, dynamic>> users,
     int roleId,
   ) {
-    return users.where((u) => asInt(u['role']) == roleId).toList();
+    return users.where((u) => roleOf(u) == roleId).toList();
+  }
+
+  /// Area Incharge (role 6), falling back to Site Engineer (role 7) when needed.
+  static List<Map<String, dynamic>> usersForAreaIncharge(
+    List<Map<String, dynamic>> users,
+  ) {
+    final areaIncharge = usersForRole(users, 6);
+    if (areaIncharge.isNotEmpty) return areaIncharge;
+    return usersForRole(users, 7);
+  }
+
+  static List<Map<String, dynamic>> usersForRoles(
+    List<Map<String, dynamic>> users,
+    List<int> roleIds,
+  ) {
+    final wanted = roleIds.toSet();
+    return users.where((u) => wanted.contains(roleOf(u))).toList();
   }
 
   static String userLabel(Map<String, dynamic> user) {
@@ -54,6 +77,13 @@ class ProjectUsers {
     final last = user['lastName']?.toString() ?? '';
     final name = '$first $last'.trim();
     return name.isEmpty ? 'User ${asInt(user['id'])}' : name;
+  }
+
+  /// Returns [value] only when exactly one dropdown item matches it.
+  static T? dropdownValue<T>(T? value, Iterable<T> options) {
+    if (value == null) return null;
+    final matches = options.where((option) => option == value);
+    return matches.length == 1 ? value : null;
   }
 }
 

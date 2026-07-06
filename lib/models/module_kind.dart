@@ -66,8 +66,9 @@ extension ModuleKindX on ModuleKind {
 
   String getByIdPath(int id) => '$apiBase${AppConfig.getByIdPath}$id';
 
-  /// Walk & Talk re-fetches the full record before edit/view (MobileWeb).
-  bool get fetchRecordOnOpen => this == ModuleKind.walkAndTalk;
+  /// Walk & Talk and Work Permit re-fetch the full record before edit (MobileWeb).
+  bool get fetchRecordOnOpen =>
+      this == ModuleKind.walkAndTalk || this == ModuleKind.workPermit;
 
   /// Compact label under top icons (Auth0App style).
   String get shortName => switch (this) {
@@ -86,15 +87,15 @@ extension ModuleKindX on ModuleKind {
         ModuleKind.suggestion => true,
         ModuleKind.toolboxTalk => true,
         ModuleKind.walkAndTalk => true,
-        ModuleKind.workPermit => true,
         _ => false,
       };
 
-  /// Suggestion, TBT, and Walk & Talk use Edit/View on history cards.
+  /// Suggestion, TBT, Walk & Talk, and Work Permit use Edit/View on history cards.
   bool get usesEditViewHistoryAction => switch (this) {
         ModuleKind.suggestion => true,
         ModuleKind.toolboxTalk => true,
         ModuleKind.walkAndTalk => true,
+        ModuleKind.workPermit => true,
         _ => false,
       };
 
@@ -106,6 +107,9 @@ extension ModuleKindX on ModuleKind {
 
   /// Button label — matches MobileWeb history templates.
   String historyActionLabel(Map<String, dynamic> item, int userId) {
+    if (this == ModuleKind.workPermit) {
+      return _workPermitOpensEdit(item, userId) ? 'Edit' : 'View';
+    }
     if (!usesEditViewHistoryAction) {
       return historyStatusLabel(item);
     }
@@ -117,6 +121,9 @@ extension ModuleKindX on ModuleKind {
 
   /// Whether tapping the card should open the edit form (MobileWeb [onEdit]).
   bool historyOpensEdit(Map<String, dynamic> item, int userId) {
+    if (this == ModuleKind.workPermit) {
+      return _workPermitOpensEdit(item, userId);
+    }
     if (!usesEditViewHistoryAction) return false;
 
     final isRead = _historyIsRead(item);
@@ -128,6 +135,12 @@ extension ModuleKindX on ModuleKind {
       ModuleKind.walkAndTalk => isRead || creatorId == userId,
       _ => false,
     };
+  }
+
+  static bool _workPermitOpensEdit(Map<String, dynamic> item, int userId) {
+    final seId = int.tryParse(item['seId']?.toString() ?? '') ?? 0;
+    final status = int.tryParse(item['status']?.toString() ?? '') ?? 0;
+    return seId == userId && (status <= 2 || status == 4);
   }
 
   /// Status label for modules that still show approval workflow text.

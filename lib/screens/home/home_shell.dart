@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/models/menu_item.dart';
@@ -213,6 +214,16 @@ class HomeShell extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppConfig.versionLabel,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.brandBlue.withValues(alpha: 0.7),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
                 ),
               ),

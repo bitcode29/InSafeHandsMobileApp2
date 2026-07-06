@@ -6,6 +6,7 @@ import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/widgets/module_extended_fields.dart';
+import 'package:insafehands/utils/project_users.dart';
 import 'package:provider/provider.dart';
 
 /// Create / edit form for checklist / incident / inspection modules.
@@ -319,6 +320,27 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
     return 'Project ${_asInt(project['id'])}';
   }
 
+  List<Map<String, dynamic>> get _projectsForDropdown {
+    if (_projectId == null || _projectId == 0) return _projects;
+    final exists = _projects.any((p) => _asInt(p['id']) == _projectId);
+    if (exists) return _projects;
+
+    final item = _existingItem ?? widget.initialItem;
+    return [
+      ..._projects,
+      {
+        'id': _projectId,
+        'name': item?['projectName']?.toString() ?? 'Project $_projectId',
+        'usersLst': item?['usersLst'] ?? const [],
+      },
+    ];
+  }
+
+  int? get _validProjectId {
+    final ids = _projectsForDropdown.map((p) => _asInt(p['id']));
+    return ProjectUsers.dropdownValue(_projectId, ids);
+  }
+
   @override
   Widget build(BuildContext context) {
     final kind = widget.kind;
@@ -430,9 +452,9 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
                               const SizedBox(height: 8),
                               DropdownButtonFormField<int>(
                                 key: ValueKey(
-                                  'project_${_projectId}_${_projects.length}',
+                                  'project_${_validProjectId}_${_projectsForDropdown.length}',
                                 ),
-                                initialValue: _projectId,
+                                initialValue: _validProjectId,
                                 isExpanded: true,
                                 decoration: InputDecoration(
                                   filled: true,
@@ -443,7 +465,7 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
                                   ),
                                 ),
                                 hint: const Text('Select project'),
-                                items: _projects.map((project) {
+                                items: _projectsForDropdown.map((project) {
                                   final id = _asInt(project['id']);
                                   return DropdownMenuItem<int>(
                                     value: id,
@@ -559,7 +581,7 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
                                 ModuleExtendedFields(
                                   kind: kind,
                                   formState: _extendedForm,
-                                  projects: _projects,
+                                  projects: _projectsForDropdown,
                                   projectId: _projectId,
                                   activityGroups: _activityGroups,
                                   contractors: _contractors,
