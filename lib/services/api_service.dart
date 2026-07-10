@@ -280,6 +280,14 @@ class ApiService {
     return _listResponse(response);
   }
 
+  Future<ApiResponse<List<Map<String, dynamic>>>> getToolboxTalkTypes() async {
+    final response = await _client.get(
+      _uri(AppConfig.toolboxTalkTypeUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
   Future<ApiResponse<List<Map<String, dynamic>>>> getActivityGroups() async {
     final response = await _client.get(
       _uri(AppConfig.activityGroupUrl),
@@ -393,6 +401,29 @@ class ApiService {
     final response = await _client.get(
       _uri(path),
       headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
+  /// Paginated module history — mirrors MobileWeb `getDataByUserAndPage`.
+  Future<ApiResponse<List<Map<String, dynamic>>>> getModuleSubmissionsPage({
+    required String apiBase,
+    required int userId,
+    int page = 1,
+    int pageSize = 10,
+    String searchTerm = '',
+  }) async {
+    final response = await _client.post(
+      _uri('$apiBase${AppConfig.getByPagePath}'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode({
+        'isDraft': 0,
+        'userId': userId,
+        'users': <int>[],
+        'offset': page,
+        'pageSize': pageSize,
+        'searchTerm': searchTerm,
+      }),
     );
     return _listResponse(response);
   }

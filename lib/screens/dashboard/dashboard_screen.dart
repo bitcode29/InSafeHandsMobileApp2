@@ -353,25 +353,15 @@ class _DashboardHeader extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(20, 8, 12, 16),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(20, 4, 12, 14),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Task Summary',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.brandBlue,
-                    fontSize: 22,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
@@ -387,45 +377,49 @@ class _DashboardHeader extends StatelessWidget {
                         color: AppColors.brandBlue,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        '$startLabel  –  $endLabel',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.brandBlue,
-                          fontSize: 12,
+                      Flexible(
+                        child: Text(
+                          '$startLabel  –  $endLabel',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.brandBlue,
+                            fontSize: 12,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (greetingName.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Hi, $greetingName',
-                    style: TextStyle(
-                      color: AppColors.brandBlue.withValues(alpha: 0.85),
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
+              ),
+              const SizedBox(width: 8),
+              Material(
+                color: Colors.white.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(14),
+                child: IconButton(
+                  tooltip: 'Filter dates',
+                  onPressed: onToggleSearch,
+                  icon: Icon(
+                    showSearch
+                        ? Icons.expand_less_rounded
+                        : Icons.edit_calendar_rounded,
+                    color: AppColors.brandBlue,
                   ),
-                ],
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
-          Material(
-            color: Colors.white.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(14),
-            child: IconButton(
-              tooltip: 'Filter dates',
-              onPressed: onToggleSearch,
-              icon: Icon(
-                showSearch
-                    ? Icons.expand_less_rounded
-                    : Icons.edit_calendar_rounded,
-                color: AppColors.brandBlue,
+          if (greetingName.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Hi, $greetingName',
+              style: TextStyle(
+                color: AppColors.brandBlue.withValues(alpha: 0.85),
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -6,6 +6,7 @@ import 'package:insafehands/models/checklist_constants.dart';
 import 'package:insafehands/models/module_form_state.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/models/work_permit_constants.dart';
+import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/project_users.dart';
 
 /// Extra MobileWeb-aligned fields for Suggestion, TBT, and Walk & Talk.
@@ -234,8 +235,8 @@ class ModuleExtendedFields extends StatelessWidget {
           ),
         ],
         if (existingItem != null &&
-            (kind == ModuleKind.suggestion ||
-                kind == ModuleKind.toolboxTalk ||
+            kind != ModuleKind.suggestion &&
+            (kind == ModuleKind.toolboxTalk ||
                 kind == ModuleKind.walkAndTalk)) ...[
           const SizedBox(height: 20),
           _sectionTitle('Attachment & Signature'),
@@ -392,6 +393,9 @@ class ModuleExtendedFields extends StatelessWidget {
   Widget _buildDateTimeRow(BuildContext context, {required bool isEnd}) {
     final date = isEnd ? formState.endDate : formState.date;
     final time = isEnd ? formState.endTime : formState.time;
+    final now = DateTime.now();
+    final today = FormDateTime.dateOnly(now);
+    final minDate = today.subtract(const Duration(days: 3));
 
     return Row(
       children: [
@@ -400,18 +404,22 @@ class ModuleExtendedFields extends StatelessWidget {
             onPressed: () async {
               final picked = await showDatePicker(
                 context: context,
-                initialDate: date,
-                firstDate: DateTime.now().subtract(const Duration(days: 3)),
-                lastDate: DateTime.now().add(const Duration(days: 30)),
+                initialDate: date.isAfter(today) ? today : date,
+                firstDate: kind == ModuleKind.suggestion ? minDate : minDate,
+                lastDate: kind == ModuleKind.suggestion
+                    ? today
+                    : today.add(const Duration(days: 30)),
               );
-              if (picked != null) {
-                if (isEnd) {
-                  formState.endDate = picked;
-                } else {
-                  formState.date = picked;
+              if (picked == null) return;
+              if (isEnd) {
+                formState.endDate = picked;
+              } else {
+                formState.date = picked;
+                if (FormDateTime.isFuture(formState.date, formState.time)) {
+                  formState.time = FormDateTime.formatTime(now);
                 }
-                onChanged();
               }
+              onChanged();
             },
             icon: const Icon(Icons.calendar_today_outlined, size: 18),
             label: Text(
@@ -431,16 +439,19 @@ class ModuleExtendedFields extends StatelessWidget {
                   minute: int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0,
                 ),
               );
-              if (picked != null) {
-                final formatted =
-                    '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-                if (isEnd) {
-                  formState.endTime = formatted;
-                } else {
-                  formState.time = formatted;
+              if (picked == null) return;
+              final formatted =
+                  '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+              if (isEnd) {
+                formState.endTime = formatted;
+              } else {
+                formState.time = formatted;
+                if (kind == ModuleKind.suggestion &&
+                    FormDateTime.isFuture(formState.date, formatted)) {
+                  formState.time = FormDateTime.formatTime(now);
                 }
-                onChanged();
               }
+              onChanged();
             },
             icon: const Icon(Icons.access_time, size: 18),
             label: Text(time),
@@ -500,14 +511,7 @@ class ModuleExtendedFields extends StatelessWidget {
           key: ValueKey('$label-$safeValue-${uniqueItems.length}'),
           initialValue: safeValue,
           isExpanded: true,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: AppColors.inputFill,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-          ),
+          decoration: AppFieldDecorations.dropdown(),
           hint: Text('Select ${label.replaceAll(' *', '')}'),
           items: uniqueItems,
           onChanged: onChanged,

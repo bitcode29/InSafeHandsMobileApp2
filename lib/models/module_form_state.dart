@@ -26,6 +26,9 @@ class ModuleFormState {
 
   String summary = '';
 
+  String issuedImage = '';
+  String issuedSignature = '';
+
   static String _formatTime(DateTime dt) =>
       '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 
@@ -75,6 +78,8 @@ class ModuleFormState {
     contractorId = ProjectUsers.asInt(item['contractorId']);
     supervisorId = ProjectUsers.asInt(item['supervisorId']);
     summary = item['summary']?.toString() ?? '';
+    issuedImage = item['issuedImage']?.toString() ?? '';
+    issuedSignature = item['issuedSignature']?.toString() ?? '';
   }
 
   void applyTo(Map<String, dynamic> merged, ModuleKind kind) {
@@ -89,6 +94,9 @@ class ModuleFormState {
         merged['time'] = time;
         merged['selectedRole'] = selectedRole;
         merged['assignToId'] = assignToId;
+        merged['issuedImage'] = issuedImage;
+        merged['issuedSignature'] = issuedSignature;
+        merged['issuedSignDate'] = DateTime.now().toIso8601String();
       case ModuleKind.toolboxTalk:
         merged['activityGroupId'] = activityGroupId;
         merged['activityId'] = activityId;

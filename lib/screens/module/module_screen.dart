@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/models/module_kind.dart';
 
-/// Module hub with working Create New navigation.
+/// Module hub with Create New navigation.
 class ModuleScreen extends StatelessWidget {
   const ModuleScreen({super.key, required this.kind});
 
@@ -60,6 +60,16 @@ class ModuleScreen extends StatelessWidget {
                       ),
                       onPressed: () => context.go(kind.createRoute),
                       child: const Text('Create New'),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(200, 48),
+                        foregroundColor: AppColors.brandBlue,
+                        side: const BorderSide(color: AppColors.brandBlue),
+                      ),
+                      onPressed: () => context.go(kind.postSaveRoute),
+                      child: const Text('View List'),
                     ),
                   ],
                 ),

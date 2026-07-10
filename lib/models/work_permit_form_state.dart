@@ -303,7 +303,6 @@ class WorkPermitFormState {
         if (durationError != null) return durationError;
         if (instruments.isEmpty) return 'At least one tool/instrument is required';
         if (noOfWorkers <= 0) return 'No. of Persons Working is required';
-        if (isPPEs && otherPPE.trim().isEmpty) return 'Other PPE is required';
         if (siId <= 0) return 'Area Incharge is required';
         if (ehsInchargeId <= 0) return 'EHS Incharge is required';
       case 4:
@@ -321,6 +320,10 @@ class WorkPermitFormState {
     );
     final end = DateTime.tryParse('${_dateOnly(endDate)}T$endTime');
     if (start == null || end == null) return 'Invalid date or time';
+    final now = DateTime.now();
+    if (start.isAfter(now)) {
+      return 'Start Date and Time cannot be in the future';
+    }
     if (end.isBefore(start)) {
       return 'End Date and Time cannot be before Start Date and Time';
     }

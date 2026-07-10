@@ -1,12 +1,19 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/models/module_form_state.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
-import 'package:insafehands/widgets/module_extended_fields.dart';
+import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/project_users.dart';
+import 'package:insafehands/widgets/module_extended_fields.dart';
+import 'package:insafehands/widgets/signature_pad_field.dart';
+import 'package:insafehands/widgets/work_permit_stepper.dart';
 import 'package:provider/provider.dart';
 
 /// Create / edit form for checklist / incident / inspection modules.
@@ -42,6 +49,9 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
   bool _loadingLookups = false;
   bool _loadingRecord = false;
   bool _submitting = false;
+  int _suggestionStep = 1;
+
+  bool get _isSuggestionWizard => widget.kind == ModuleKind.suggestion;
 
   bool get _isEditMode => _recordId > 0;
 
@@ -184,6 +194,77 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
     }
   }
 
+  Future<void> _pickSuggestionImage() async {
+    final picker = ImagePicker();
+    final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    setState(() {
+      _extendedForm.issuedImage = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    });
+  }
+
+  bool _validateSuggestionDateTime() {
+    if (FormDateTime.isFuture(_extendedForm.date, _extendedForm.time)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Date and time cannot be in the future')),
+      );
+      return false;
+    }
+    return true;
+  }
+
+  bool _validateSuggestionStep1() {
+    if (!_formKey.currentState!.validate()) return false;
+    if (_projectId == null || _projectId == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a project')),
+      );
+      return false;
+    }
+    if (!_validateSuggestionDateTime()) return false;
+    if (_extendedForm.selectedRole <= 0 || _extendedForm.assignToId <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select user type and assign to')),
+      );
+      return false;
+    }
+    return true;
+  }
+
+  bool _validateSuggestionStep2() {
+    if (_extendedForm.issuedImage.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Attachment is required')),
+      );
+      return false;
+    }
+    if (_extendedForm.issuedSignature.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Initial signature is required')),
+      );
+      return false;
+    }
+    return true;
+  }
+
+  void _goSuggestionNext() {
+    if (!_validateSuggestionStep1()) return;
+    setState(() => _suggestionStep = 2);
+  }
+
+  void _goSuggestionBack() {
+    if (_suggestionStep == 2) {
+      setState(() => _suggestionStep = 1);
+      return;
+    }
+    context.go(widget.kind.postSaveRoute);
+  }
+
+  void _exitCreateForm() {
+    context.go(widget.kind.postSaveRoute);
+  }
+
   Future<void> _submit({required bool isDraft}) async {
     if (!_formKey.currentState!.validate()) return;
     if (_projectId == null || _projectId == 0) {
@@ -193,7 +274,18 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
       return;
     }
 
-    if (widget.kind.usesExtendedCreateForm && !isDraft) {
+    if (_isSuggestionWizard) {
+      if (!_validateSuggestionDateTime()) return;
+      if (_extendedForm.selectedRole <= 0 || _extendedForm.assignToId <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please select user type and assign to')),
+        );
+        return;
+      }
+      if (!isDraft && !_validateSuggestionStep2()) return;
+    }
+
+    if (widget.kind.usesExtendedCreateForm && !isDraft && !_isSuggestionWizard) {
       if (widget.kind == ModuleKind.workPermit) {
         if (_extendedForm.activityGroupId <= 0 ||
             _extendedForm.activityId <= 0 ||
@@ -285,7 +377,7 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
             backgroundColor: AppColors.brandBlue,
           ),
         );
-        context.go('/home/checklist');
+        context.go(widget.kind.postSaveRoute);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -366,7 +458,7 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
             child: Row(
               children: [
                 IconButton(
-                  onPressed: () => context.pop(),
+                  onPressed: _isSuggestionWizard ? _goSuggestionBack : _exitCreateForm,
                   icon: const Icon(
                     Icons.arrow_back_rounded,
                     color: AppColors.brandBlue,
@@ -393,7 +485,15 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                       children: [
-                        Container(
+                        if (_isSuggestionWizard) ...[
+                          WorkPermitStepper(
+                            currentStep: _suggestionStep,
+                            totalSteps: 2,
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        if (!_isSuggestionWizard || _suggestionStep == 1)
+                          Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -456,14 +556,7 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
                                 ),
                                 initialValue: _validProjectId,
                                 isExpanded: true,
-                                decoration: InputDecoration(
-                                  filled: true,
-                                  fillColor: AppColors.inputFill,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide.none,
-                                  ),
-                                ),
+                                decoration: AppFieldDecorations.dropdown(),
                                 hint: const Text('Select project'),
                                 items: _projectsForDropdown.map((project) {
                                   final id = _asInt(project['id']);
@@ -592,8 +685,13 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
                             ],
                           ),
                         ),
+                        if (_isSuggestionWizard && _suggestionStep == 2)
+                          _buildSuggestionStep2(),
                         const SizedBox(height: 20),
-                        Row(
+                        if (_isSuggestionWizard)
+                          _buildSuggestionActions()
+                        else
+                          Row(
                           children: [
                             Expanded(
                               child: OutlinedButton(
@@ -642,6 +740,127 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSuggestionStep2() {
+    final imageBytes = Base64Image.decode(_extendedForm.issuedImage);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.brandBlue.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Select Image *',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: AppColors.brandBlue,
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _pickSuggestionImage,
+            icon: const Icon(Icons.image_outlined),
+            label: Text(
+              _extendedForm.issuedImage.isEmpty ? 'Choose image' : 'Change image',
+            ),
+          ),
+          if (imageBytes != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(
+                Uint8List.fromList(imageBytes),
+                height: 160,
+                width: double.infinity,
+                fit: BoxFit.contain,
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
+          const Text(
+            'Add Initials *',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: AppColors.brandBlue,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SignaturePadField(
+            initialData: _extendedForm.issuedSignature.isEmpty
+                ? null
+                : _extendedForm.issuedSignature,
+            onSignatureChanged: (value) {
+              setState(() => _extendedForm.issuedSignature = value);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSuggestionActions() {
+    if (_suggestionStep == 1) {
+      return Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _submitting ? null : () => _submit(isDraft: true),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.brandBlue,
+                side: const BorderSide(color: AppColors.brandBlue),
+                minimumSize: const Size(0, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(_isEditMode ? 'Update Draft' : 'Save Draft'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ElevatedButton(
+              onPressed: _submitting ? null : _goSuggestionNext,
+              style: ElevatedButton.styleFrom(minimumSize: const Size(0, 48)),
+              child: const Text('Next'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: ElevatedButton(
+            onPressed: _submitting ? null : _goSuggestionBack,
+            style: ElevatedButton.styleFrom(minimumSize: const Size(0, 48)),
+            child: const Text('Back'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: ElevatedButton(
+            onPressed: _submitting ? null : () => _submit(isDraft: false),
+            style: ElevatedButton.styleFrom(minimumSize: const Size(0, 48)),
+            child: _submitting
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: AppColors.brandBlack,
+                    ),
+                  )
+                : Text(_isEditMode ? 'Update' : 'Submit'),
+          ),
+        ),
+      ],
     );
   }
 }

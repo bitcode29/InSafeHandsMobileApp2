@@ -4,6 +4,7 @@ import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/models/menu_item.dart';
+import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/providers/notification_provider.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +21,22 @@ class HomeShell extends StatelessWidget {
     '/home/incident',
     '/home/inspections',
   ];
+
+  static const _checklistModules = [
+    ModuleKind.suggestion,
+    ModuleKind.toolboxTalk,
+    ModuleKind.workPermit,
+    ModuleKind.walkAndTalk,
+    ModuleKind.fieldService,
+    ModuleKind.safetyImprovement,
+  ];
+
+  ModuleKind? _moduleHubAt(String location) {
+    for (final kind in _checklistModules) {
+      if (location == kind.listRoute) return kind;
+    }
+    return null;
+  }
 
   int _footerIndex(String location) {
     if (location.startsWith('/home/incident') ||
@@ -44,7 +61,7 @@ class HomeShell extends StatelessWidget {
   String? _appBarTitle(String location) {
     if (location.startsWith('/home/checklist')) return 'Checklist';
     if (location.startsWith('/home/notifications')) return 'Notifications';
-    if (location.startsWith('/home/dashboard')) return null;
+    if (location.startsWith('/home/dashboard')) return 'Task Summary';
     if (location.startsWith('/home/incident')) return 'Incident Report';
     if (location.startsWith('/home/inspections')) return 'EHS Inspection';
     if (location.contains('suggestion')) return 'EHS Suggestion';
@@ -114,6 +131,7 @@ class HomeShell extends StatelessWidget {
     final unreadCount = context.watch<NotificationProvider>().unreadCount;
     final footerIndex = _footerIndex(location);
     final title = _appBarTitle(location);
+    final hubModule = _moduleHubAt(location);
 
     return Scaffold(
       backgroundColor: AppColors.cream,
@@ -126,13 +144,19 @@ class HomeShell extends StatelessWidget {
                   color: AppColors.brandBlack,
                 ),
               ),
-        leading: Builder(
-          builder: (context) => IconButton(
-            tooltip: 'Menu',
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            icon: const Icon(Icons.menu_rounded),
-          ),
-        ),
+        leading: hubModule != null
+            ? IconButton(
+                tooltip: 'Back to list',
+                onPressed: () => context.go(hubModule.postSaveRoute),
+                icon: const Icon(Icons.arrow_back_rounded),
+              )
+            : Builder(
+                builder: (context) => IconButton(
+                  tooltip: 'Menu',
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                  icon: const Icon(Icons.menu_rounded),
+                ),
+              ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),

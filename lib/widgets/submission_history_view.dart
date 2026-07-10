@@ -30,83 +30,169 @@ class SubmissionHistoryView extends StatefulWidget {
 }
 
 class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
+  static const _pageSize = 10;
+
   final _api = ApiService();
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
   final _dateFormat = DateFormat('MM/dd/yy');
+  final Map<ModuleKind, List<Map<String, dynamic>>> _cache = {};
 
   late ModuleKind _selected;
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = true;
+  int _page = 1;
+  int _loadToken = 0;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.initialModule ?? widget.modules.first;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    _selected = _resolveInitialModule();
+    _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load(reset: true));
+  }
+
+  @override
+  void didUpdateWidget(covariant SubmissionHistoryView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialModule == widget.initialModule) return;
+
+    final next = _resolveInitialModule();
+    setState(() {
+      _selected = next;
+      _items = _cache[next] ?? [];
+      _loading = _cache[next] == null;
+      _error = null;
+    });
+    _load(reset: true);
+  }
+
+  ModuleKind _resolveInitialModule() {
+    final requested = widget.initialModule;
+    if (requested != null && widget.modules.contains(requested)) {
+      return requested;
+    }
+    return widget.modules.first;
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  void _onScroll() {
+    if (!_scrollController.hasClients || _loading || _loadingMore || !_hasMore) {
+      return;
+    }
+    final position = _scrollController.position;
+    if (position.maxScrollExtent <= 0) return;
+    if (position.pixels < position.maxScrollExtent * 0.8) return;
+    _load(reset: false);
+  }
+
+  void _onModuleSelected(ModuleKind kind) {
+    if (kind == _selected) return;
+    setState(() {
+      _selected = kind;
+      _items = _cache[kind] ?? [];
+      _loading = _cache[kind] == null;
+      _error = null;
+    });
+    _load(reset: true);
+  }
+
+  Future<void> _load({required bool reset}) async {
     final user = context.read<AuthProvider>().user;
     if (user == null) {
       setState(() {
         _loading = false;
+        _loadingMore = false;
         _items = [];
       });
       return;
     }
 
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    final kind = _selected;
+    final token = ++_loadToken;
+    final searchTerm = _searchController.text.trim();
+
+    if (reset) {
+      setState(() {
+        _loading = true;
+        _loadingMore = false;
+        _error = null;
+        _page = 1;
+        _hasMore = true;
+        if (_cache[kind] == null) {
+          _items = [];
+        }
+      });
+    } else {
+      if (_loadingMore || !_hasMore) return;
+      setState(() => _loadingMore = true);
+    }
+
+    final page = reset ? 1 : _page + 1;
 
     try {
-      final result =
-          await _api.getModuleSubmissions(_selected.historyPath(user.id));
-      if (!mounted) return;
+      final result = await _api.getModuleSubmissionsPage(
+        apiBase: kind.apiBase,
+        userId: user.id,
+        page: page,
+        pageSize: _pageSize,
+        searchTerm: searchTerm,
+      );
+      if (!mounted || token != _loadToken || kind != _selected) return;
+
+      final batch = result.data ?? [];
       setState(() {
-        _items = result.data ?? [];
+        if (reset) {
+          _items = batch;
+        } else {
+          _items = _mergeUnique(_items, batch);
+        }
+        _cache[kind] = List<Map<String, dynamic>>.from(_items);
+        _page = page;
+        _hasMore = batch.length >= _pageSize;
         _loading = false;
+        _loadingMore = false;
         if (!result.isSuccess && _items.isEmpty) {
           _error = result.message ?? 'Unable to load history';
         }
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || token != _loadToken || kind != _selected) return;
       setState(() {
         _loading = false;
-        _error = 'Unable to load history';
+        _loadingMore = false;
+        if (_items.isEmpty) {
+          _error = 'Unable to load history';
+        }
       });
     }
   }
 
-  List<Map<String, dynamic>> get _filtered {
-    final query = _searchController.text.trim().toLowerCase();
-    if (query.isEmpty) return _items;
-    return _items.where((item) {
-      final haystack = [
-        item['id'],
-        item['location'],
-        item['status'],
-        item['assignToName'],
-        item['assignUserName'],
-        item['issuedName'],
-        item['assuedUserName'],
-        item['projectName'],
-        item['description'],
-        item['concern'],
-        item['observation'],
-      ].map((e) => e?.toString().toLowerCase() ?? '').join(' ');
-      return haystack.contains(query);
-    }).toList();
+  List<Map<String, dynamic>> _mergeUnique(
+    List<Map<String, dynamic>> existing,
+    List<Map<String, dynamic>> incoming,
+  ) {
+    final merged = <int, Map<String, dynamic>>{
+      for (final item in existing)
+        int.tryParse(item['id']?.toString() ?? '') ?? item.hashCode: item,
+    };
+    for (final item in incoming) {
+      final id = int.tryParse(item['id']?.toString() ?? '') ?? item.hashCode;
+      merged[id] = item;
+    }
+    return merged.values.toList();
   }
+
+  List<Map<String, dynamic>> get _filtered => _items;
 
   String _dateLabel(Map<String, dynamic> item) {
     final raw = item['date'] ?? item['issuedDate'] ?? item['creatdDate'];
@@ -142,10 +228,7 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
         ModuleIconStrip(
           modules: widget.modules,
           selected: _selected,
-          onSelected: (kind) {
-            setState(() => _selected = kind);
-            _load();
-          },
+          onSelected: _onModuleSelected,
         ),
         Padding(
           padding: AppLayout.searchRow,
@@ -154,7 +237,8 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
               Expanded(
                 child: TextField(
                   controller: _searchController,
-                  onChanged: (_) => setState(() {}),
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _load(reset: true),
                   decoration: InputDecoration(
                     hintText: 'Search...',
                     prefixIcon: const Icon(Icons.search),
@@ -173,7 +257,7 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 child: IconButton(
-                  onPressed: _load,
+                  onPressed: () => _load(reset: true),
                   icon: const Icon(
                     Icons.tune_rounded,
                     color: AppColors.brandBlack,
@@ -216,11 +300,20 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                         )
                       : RefreshIndicator(
                           color: AppColors.brandBlue,
-                          onRefresh: _load,
+                          onRefresh: () => _load(reset: true),
                           child: ListView.builder(
+                            controller: _scrollController,
                             padding: AppLayout.list,
-                            itemCount: filtered.length,
+                            itemCount: filtered.length + (_loadingMore ? 1 : 0),
                             itemBuilder: (context, index) {
+                              if (index >= filtered.length) {
+                                return const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 16),
+                                  child: Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                );
+                              }
                               final item = filtered[index];
                               final actionLabel = userId == null
                                   ? null
@@ -361,27 +454,17 @@ class _SubmissionCard extends StatelessWidget {
                   width: double.infinity,
                   padding:
                       const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        actionLabel == 'Edit'
-                            ? Icons.edit_outlined
-                            : Icons.visibility_outlined,
-                        size: 18,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          actionLabel!,
-                          style: AppTypography.labelStyle(
-                            color: Colors.white,
-                            weight: FontWeight.w800,
-                          ).copyWith(fontSize: AppTypography.status),
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, size: 20, color: Colors.white),
-                    ],
+                  child: _centeredActionLabel(
+                    icon: actionLabel == 'Edit'
+                        ? Icons.edit_outlined
+                        : Icons.visibility_outlined,
+                    label: actionLabel!,
+                    labelStyle: AppTypography.labelStyle(
+                      color: Colors.white,
+                      weight: FontWeight.w800,
+                    ).copyWith(fontSize: AppTypography.status),
+                    iconColor: Colors.white,
+                    chevronColor: Colors.white,
                   ),
                 ),
               ),
@@ -394,25 +477,49 @@ class _SubmissionCard extends StatelessWidget {
                 color: AppColors.softYellow,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Row(
-                children: [
-                  const Icon(Icons.hourglass_bottom, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      status ?? 'Pending for Approval',
-                      style: AppTypography.labelStyle(
-                        color: const Color(0xFFC4A000),
-                        weight: FontWeight.w800,
-                      ).copyWith(fontSize: AppTypography.status),
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right, size: 20),
-                ],
+              child: _centeredActionLabel(
+                icon: Icons.hourglass_bottom,
+                label: status ?? 'Pending for Approval',
+                labelStyle: AppTypography.labelStyle(
+                  color: const Color(0xFFC4A000),
+                  weight: FontWeight.w800,
+                ).copyWith(fontSize: AppTypography.status),
               ),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _centeredActionLabel({
+    required IconData icon,
+    required String label,
+    required TextStyle labelStyle,
+    Color iconColor = AppColors.brandBlack,
+    Color chevronColor = AppColors.brandBlack,
+    bool showChevron = true,
+  }) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 20,
+          child: showChevron
+              ? const Icon(Icons.chevron_right, size: 20, color: Colors.transparent)
+              : null,
+        ),
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: iconColor),
+              const SizedBox(width: 8),
+              Text(label, style: labelStyle),
+            ],
+          ),
+        ),
+        if (showChevron)
+          Icon(Icons.chevron_right, size: 20, color: chevronColor),
+      ],
     );
   }
 

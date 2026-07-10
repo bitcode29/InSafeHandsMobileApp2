@@ -4,7 +4,7 @@ import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/models/module_kind.dart';
 
 /// Horizontal module icons matching Auth0App checklist style.
-/// Selected: yellow circle + yellow underlined label.
+/// Selected: yellow circle + black underlined label.
 /// Unselected: dark icon + dark label.
 class ModuleIconStrip extends StatefulWidget {
   const ModuleIconStrip({
@@ -94,8 +94,7 @@ class _ModuleIconItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.brandYellow : AppColors.brandBlack;
-    final iconColor = selected ? AppColors.brandBlack : AppColors.brandBlack;
+    final iconColor = AppColors.brandBlack;
 
     return InkWell(
       onTap: onTap,
@@ -122,10 +121,10 @@ class _ModuleIconItem extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.iconLabelStyle(
-                color: color,
+                color: AppColors.brandBlack,
                 selected: selected,
               ).copyWith(
-                decorationColor: AppColors.brandYellow,
+                decorationColor: AppColors.brandBlack,
               ),
             ),
           ],

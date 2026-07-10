@@ -38,6 +38,8 @@ class AppConfig {
   static const String createPath = '/Create';
   static const String updatePath = '/Update';
   static const String getByIdPath = '/GetById/';
+  static const String getByPagePath = '/GetByPage';
   static const String notificationsByUserUrl = 'Notification/GetByUserId/';
   static const String precautionsUrl = 'Precautions';
+  static const String toolboxTalkTypeUrl = 'ToolboxTalkType';
 }

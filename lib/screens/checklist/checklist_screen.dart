@@ -9,7 +9,9 @@ import 'package:insafehands/widgets/submission_history_view.dart';
 
 /// Checklist with Submission History + Create New tabs (Auth0App layout).
 class ChecklistScreen extends StatefulWidget {
-  const ChecklistScreen({super.key});
+  const ChecklistScreen({super.key, this.initialModule});
+
+  final ModuleKind? initialModule;
 
   @override
   State<ChecklistScreen> createState() => _ChecklistScreenState();
@@ -32,6 +34,16 @@ class _ChecklistScreenState extends State<ChecklistScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void didUpdateWidget(covariant ChecklistScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialModule != null &&
+        widget.initialModule != oldWidget.initialModule &&
+        _tabController.index != 0) {
+      _tabController.index = 0;
+    }
   }
 
   @override
@@ -66,9 +78,11 @@ class _ChecklistScreenState extends State<ChecklistScreen>
             child: TabBarView(
               controller: _tabController,
               children: [
-                const SubmissionHistoryView(
+                SubmissionHistoryView(
+                  key: ValueKey(widget.initialModule ?? ModuleKind.suggestion),
                   modules: _checklistModules,
-                  initialModule: ModuleKind.suggestion,
+                  initialModule:
+                      widget.initialModule ?? ModuleKind.suggestion,
                 ),
                 _CreateNewTab(modules: _checklistModules),
               ],

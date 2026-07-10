@@ -154,36 +154,34 @@ class AppMultiSelectField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        InkWell(
-          onTap: () => _openPicker(context),
-          borderRadius: BorderRadius.circular(12),
-          child: Ink(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              color: AppColors.inputFill,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppColors.brandBlue.withValues(alpha: 0.08),
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _summary,
-                    style: AppTypography.bodyStyle(
-                      color: selectedIds.isEmpty
-                          ? Colors.grey.shade600
-                          : AppColors.brandBlack,
+        DecoratedBox(
+          decoration: AppFieldDecorations.selectBox(),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _openPicker(context),
+              borderRadius: BorderRadius.circular(AppFieldDecorations.fieldRadius),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _summary,
+                        style: AppTypography.bodyStyle(
+                          color: selectedIds.isEmpty
+                              ? Colors.grey.shade600
+                              : AppColors.brandBlack,
+                        ),
+                      ),
                     ),
-                  ),
+                    const Icon(
+                      Icons.expand_more_rounded,
+                      color: AppColors.brandBlue,
+                    ),
+                  ],
                 ),
-                const Icon(
-                  Icons.expand_more_rounded,
-                  color: AppColors.brandBlue,
-                ),
-              ],
+              ),
             ),
           ),
         ),

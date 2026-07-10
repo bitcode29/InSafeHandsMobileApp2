@@ -35,6 +35,45 @@ class AppColors {
   static const Color linkBlue = Color(0xFF2BA1F3);
 }
 
+/// Shared borders for dropdowns and bottom-sheet select fields.
+class AppFieldDecorations {
+  AppFieldDecorations._();
+
+  static const double fieldRadius = 12;
+
+  static OutlineInputBorder outlineBorder({
+    Color? color,
+    double width = 1.5,
+  }) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(fieldRadius),
+        borderSide: BorderSide(
+          color: color ?? AppColors.brandBlue,
+          width: width,
+        ),
+      );
+
+  static InputDecoration dropdown({String? hintText}) => InputDecoration(
+        hintText: hintText,
+        filled: true,
+        fillColor: AppColors.inputFill,
+        border: outlineBorder(),
+        enabledBorder: outlineBorder(),
+        focusedBorder: outlineBorder(width: 2),
+        disabledBorder: outlineBorder(color: Colors.grey.shade400),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      );
+
+  static BoxDecoration selectBox({bool enabled = true}) => BoxDecoration(
+        color: AppColors.inputFill,
+        borderRadius: BorderRadius.circular(fieldRadius),
+        border: Border.all(
+          color: enabled ? AppColors.brandBlue : Colors.grey.shade400,
+          width: 1.5,
+        ),
+      );
+}
+
 class AppTheme {
   AppTheme._();
 
@@ -111,9 +150,11 @@ class AppTheme {
         fillColor: AppColors.inputFill,
         hintStyle: AppTypography.bodyStyle(color: Colors.grey.shade600),
         labelStyle: AppTypography.labelStyle(color: AppColors.brandBlack),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+        border: AppFieldDecorations.outlineBorder(),
+        enabledBorder: AppFieldDecorations.outlineBorder(),
+        focusedBorder: AppFieldDecorations.outlineBorder(width: 2),
+        disabledBorder: AppFieldDecorations.outlineBorder(
+          color: Colors.grey.shade400,
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,

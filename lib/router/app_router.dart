@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
@@ -14,6 +15,7 @@ import 'package:insafehands/screens/profile/profile_screen.dart';
 import 'package:insafehands/screens/reports/reports_screen.dart';
 import 'package:insafehands/screens/sign_in/sign_in_screen.dart';
 import 'package:insafehands/screens/splash/splash_screen.dart';
+import 'package:insafehands/screens/toolbox_talk/create_toolbox_talk_screen.dart';
 import 'package:insafehands/screens/work_permit/create_work_permit_screen.dart';
 
 GoRoute _moduleRoutes(ModuleKind kind) {
@@ -32,6 +34,11 @@ GoRoute _moduleRoutes(ModuleKind kind) {
           if (kind == ModuleKind.workPermit) {
             return NoTransitionPage(
               child: CreateWorkPermitScreen(initialItem: initialItem),
+            );
+          }
+          if (kind == ModuleKind.toolboxTalk) {
+            return NoTransitionPage(
+              child: CreateToolboxTalkScreen(initialItem: initialItem),
             );
           }
           return NoTransitionPage(
@@ -100,9 +107,20 @@ GoRouter createAppRouter(AuthProvider auth) {
           ),
           GoRoute(
             path: '/home/checklist',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: ChecklistScreen(),
-            ),
+            pageBuilder: (context, state) {
+              final initialModule = ModuleKindChecklistQuery.fromChecklistQuery(
+                state.uri.queryParameters['module'],
+              );
+              return NoTransitionPage(
+                key: ValueKey(state.uri.toString()),
+                child: ChecklistScreen(
+                  key: ValueKey(
+                    state.uri.queryParameters['module'] ?? 'default',
+                  ),
+                  initialModule: initialModule,
+                ),
+              );
+            },
           ),
           GoRoute(
             path: '/home/incident',

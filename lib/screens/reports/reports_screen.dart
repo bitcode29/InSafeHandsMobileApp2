@@ -572,14 +572,7 @@ class _ModuleDropdown extends StatelessWidget {
         DropdownButtonFormField<String>(
           initialValue: value,
           isExpanded: true,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: AppColors.inputFill,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-          ),
+          decoration: AppFieldDecorations.dropdown(),
           hint: const Text('Select Module Name'),
           items: ReportModuleConstants.modules
               .map(

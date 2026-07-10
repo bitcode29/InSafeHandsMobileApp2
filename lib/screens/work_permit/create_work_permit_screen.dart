@@ -10,6 +10,7 @@ import 'package:insafehands/models/work_permit_constants.dart';
 import 'package:insafehands/models/work_permit_form_state.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
+import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/widgets/app_select_field.dart';
 import 'package:insafehands/widgets/instruments_editor.dart';
@@ -187,7 +188,7 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
 
   void _goBack() {
     if (_step == 1) {
-      context.pop();
+      context.go(ModuleKind.workPermit.postSaveRoute);
       return;
     }
     setState(() => _step--);
@@ -246,7 +247,7 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
             backgroundColor: AppColors.brandBlue,
           ),
         );
-        context.go('/home/checklist');
+        context.go(ModuleKind.workPermit.postSaveRoute);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -341,13 +342,49 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
     );
   }
 
+  DateTime _combinedStart() =>
+      FormDateTime.combine(_form.startDate, _form.startTime) ?? _form.startDate;
+
+  DateTime _combinedEnd() =>
+      FormDateTime.combine(_form.endDate, _form.endTime) ?? _form.endDate;
+
+  DateTime get _maxEndDateTime => _combinedStart().add(const Duration(hours: 12));
+
+  void _syncEndWithinWindow() {
+    final start = _combinedStart();
+    final maxEnd = _maxEndDateTime;
+    var end = _combinedEnd();
+    if (end.isBefore(start)) {
+      _form.endDate = _form.startDate;
+      _form.endTime = _form.startTime;
+      return;
+    }
+    if (end.isAfter(maxEnd)) {
+      _form.endDate = DateTime(maxEnd.year, maxEnd.month, maxEnd.day);
+      _form.endTime = FormDateTime.formatTime(maxEnd);
+    }
+  }
+
+  void _onStartDateTimeChanged() {
+    if (FormDateTime.isFuture(_form.startDate, _form.startTime)) {
+      final now = DateTime.now();
+      _form.startDate = FormDateTime.dateOnly(now);
+      _form.startTime = FormDateTime.formatTime(now);
+    }
+    _syncEndWithinWindow();
+  }
+
   Widget _dateTimeRow({
     required String title,
-    required DateTime date,
-    required String time,
-    required void Function(DateTime) onDate,
-    required void Function(String) onTime,
+    required bool isEnd,
   }) {
+    final date = isEnd ? _form.endDate : _form.startDate;
+    final time = isEnd ? _form.endTime : _form.startTime;
+    final now = DateTime.now();
+    final today = FormDateTime.dateOnly(now);
+    final startMin = today.subtract(const Duration(days: 3));
+    final maxEnd = _maxEndDateTime;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -359,11 +396,26 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
                 onPressed: () async {
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: date,
-                    firstDate: DateTime.now().subtract(const Duration(days: 3)),
-                    lastDate: DateTime.now().add(const Duration(days: 30)),
+                    initialDate: date.isAfter(isEnd ? maxEnd : today)
+                        ? (isEnd ? maxEnd : today)
+                        : date,
+                    firstDate: isEnd ? FormDateTime.dateOnly(_form.startDate) : startMin,
+                    lastDate: isEnd
+                        ? FormDateTime.dateOnly(maxEnd)
+                        : today,
                   );
-                  if (picked != null) onDate(picked);
+                  if (picked == null) return;
+                  setState(() {
+                    if (isEnd) {
+                      _form.endDate = picked;
+                    } else {
+                      _form.startDate = picked;
+                      _onStartDateTimeChanged();
+                    }
+                    if (isEnd) {
+                      _syncEndWithinWindow();
+                    }
+                  });
                 },
                 icon: const Icon(Icons.calendar_today_outlined, size: 18),
                 label: Text(
@@ -383,11 +435,18 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
                       minute: int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0,
                     ),
                   );
-                  if (picked != null) {
-                    onTime(
-                      '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}',
-                    );
-                  }
+                  if (picked == null) return;
+                  final formatted =
+                      '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                  setState(() {
+                    if (isEnd) {
+                      _form.endTime = formatted;
+                      _syncEndWithinWindow();
+                    } else {
+                      _form.startTime = formatted;
+                      _onStartDateTimeChanged();
+                    }
+                  });
                 },
                 icon: const Icon(Icons.access_time, size: 18),
                 label: Text(time),
@@ -604,20 +663,8 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
           decoration: _inputDecoration(hint: 'Description Of Work'),
         ),
         const SizedBox(height: 12),
-        _dateTimeRow(
-          title: 'Start Date & Time',
-          date: _form.startDate,
-          time: _form.startTime,
-          onDate: (d) => setState(() => _form.startDate = d),
-          onTime: (t) => setState(() => _form.startTime = t),
-        ),
-        _dateTimeRow(
-          title: 'End Date & Time',
-          date: _form.endDate,
-          time: _form.endTime,
-          onDate: (d) => setState(() => _form.endDate = d),
-          onTime: (t) => setState(() => _form.endTime = t),
-        ),
+        _dateTimeRow(title: 'Start Date & Time', isEnd: false),
+        _dateTimeRow(title: 'End Date & Time', isEnd: true),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(10),
@@ -678,7 +725,7 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
               },
             );
           }),
-          _label('Other PPE', required: true),
+          _label('Other PPE'),
           TextField(
             controller: _otherPpeController,
             maxLines: 2,

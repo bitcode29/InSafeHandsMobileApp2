@@ -110,7 +110,7 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
             child: Row(
               children: [
                 IconButton(
-                  onPressed: () => context.pop(),
+                  onPressed: () => context.go(kind.postSaveRoute),
                   icon: const Icon(
                     Icons.arrow_back_rounded,
                     color: AppColors.brandBlue,

@@ -235,45 +235,41 @@ class AppSelectField<T> extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        InkWell(
-          onTap: enabled ? () => _openPicker(context) : null,
-          borderRadius: BorderRadius.circular(12),
-          child: Ink(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              color: AppColors.inputFill,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: enabled
-                    ? AppColors.brandBlue.withValues(alpha: 0.12)
-                    : Colors.grey.shade300,
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    _summary,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyStyle(
-                      color: !enabled
-                          ? Colors.grey.shade500
-                          : hasValue
-                              ? AppColors.brandBlack
-                              : AppColors.brandBlack.withValues(alpha: 0.55),
-                      weight: hasValue ? FontWeight.w600 : FontWeight.w500,
+        DecoratedBox(
+          decoration: AppFieldDecorations.selectBox(enabled: enabled),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: enabled ? () => _openPicker(context) : null,
+              borderRadius: BorderRadius.circular(AppFieldDecorations.fieldRadius),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _summary,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodyStyle(
+                          color: !enabled
+                              ? Colors.grey.shade500
+                              : hasValue
+                                  ? AppColors.brandBlack
+                                  : AppColors.brandBlack.withValues(alpha: 0.55),
+                          weight: hasValue ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.expand_more_rounded,
+                      color: enabled ? AppColors.brandBlue : Colors.grey.shade400,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.expand_more_rounded,
-                  color: enabled ? AppColors.brandBlue : Colors.grey.shade400,
-                ),
-              ],
+              ),
             ),
           ),
         ),

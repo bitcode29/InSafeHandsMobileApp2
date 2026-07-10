@@ -15,6 +15,50 @@ enum ModuleKind {
   inspection,
 }
 
+extension ModuleKindChecklistQuery on ModuleKind {
+  String get checklistQueryValue => switch (this) {
+        ModuleKind.suggestion => 'suggestion',
+        ModuleKind.toolboxTalk => 'tbt',
+        ModuleKind.workPermit => 'ptw',
+        ModuleKind.walkAndTalk => 'walk-and-talk',
+        ModuleKind.fieldService => 'fse',
+        ModuleKind.safetyImprovement => 'sis',
+        ModuleKind.nearMiss => 'near-miss',
+        ModuleKind.inspection => 'inspection',
+      };
+
+  static ModuleKind? fromChecklistQuery(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    return switch (value.trim().toLowerCase()) {
+      'suggestion' => ModuleKind.suggestion,
+      'tbt' || 'toolbox-talk' || 'toolboxtalk' => ModuleKind.toolboxTalk,
+      'ptw' || 'work-permit' || 'workpermit' => ModuleKind.workPermit,
+      'walk-and-talk' || 'walkandtalk' => ModuleKind.walkAndTalk,
+      'field-service' || 'fieldservice' || 'fse' => ModuleKind.fieldService,
+      'safety-improvement' ||
+      'safetyimprovement' ||
+      'sis' =>
+        ModuleKind.safetyImprovement,
+      'near-miss' || 'nearmiss' => ModuleKind.nearMiss,
+      'inspection' => ModuleKind.inspection,
+      _ => null,
+    };
+  }
+
+  /// Route to open after a module is created or updated from a create form.
+  String get postSaveRoute => switch (this) {
+        ModuleKind.suggestion ||
+        ModuleKind.toolboxTalk ||
+        ModuleKind.workPermit ||
+        ModuleKind.walkAndTalk ||
+        ModuleKind.fieldService ||
+        ModuleKind.safetyImprovement =>
+          '/home/checklist?module=$checklistQueryValue',
+        ModuleKind.nearMiss => '/home/incident',
+        ModuleKind.inspection => '/home/inspections',
+      };
+}
+
 extension ModuleKindX on ModuleKind {
   String get title => switch (this) {
         ModuleKind.suggestion => 'EHS Suggestion',
@@ -110,13 +154,20 @@ extension ModuleKindX on ModuleKind {
     if (this == ModuleKind.workPermit) {
       return _workPermitOpensEdit(item, userId) ? 'Edit' : 'View';
     }
-    if (!usesEditViewHistoryAction) {
-      return historyStatusLabel(item);
+    if (usesEditViewHistoryAction) {
+      final isRead = _historyIsRead(item);
+      final creatorId = _historyCreatorId(item);
+      return !isRead && creatorId == userId ? 'Edit' : 'View';
     }
 
-    final isRead = _historyIsRead(item);
-    final creatorId = _historyCreatorId(item);
-    return !isRead && creatorId == userId ? 'Edit' : 'View';
+    return switch (this) {
+      ModuleKind.fieldService => _fieldServiceActionLabel(item, userId),
+      ModuleKind.safetyImprovement =>
+        _safetyImprovementActionLabel(item, userId),
+      ModuleKind.nearMiss => _nearMissActionLabel(item),
+      ModuleKind.inspection => _inspectionActionLabel(item, userId),
+      _ => historyStatusLabel(item),
+    };
   }
 
   /// Whether tapping the card should open the edit form (MobileWeb [onEdit]).
@@ -124,15 +175,21 @@ extension ModuleKindX on ModuleKind {
     if (this == ModuleKind.workPermit) {
       return _workPermitOpensEdit(item, userId);
     }
-    if (!usesEditViewHistoryAction) return false;
+    if (usesEditViewHistoryAction) {
+      final isRead = _historyIsRead(item);
+      final creatorId = _historyCreatorId(item);
 
-    final isRead = _historyIsRead(item);
-    final creatorId = _historyCreatorId(item);
+      return switch (this) {
+        ModuleKind.suggestion => isRead || creatorId == userId,
+        ModuleKind.toolboxTalk => !isRead && creatorId == userId,
+        ModuleKind.walkAndTalk => isRead || creatorId == userId,
+        _ => false,
+      };
+    }
 
     return switch (this) {
-      ModuleKind.suggestion => isRead || creatorId == userId,
-      ModuleKind.toolboxTalk => !isRead && creatorId == userId,
-      ModuleKind.walkAndTalk => isRead || creatorId == userId,
+      ModuleKind.fieldService => _fieldServiceOpensEdit(item, userId),
+      ModuleKind.safetyImprovement => _safetyImprovementOpensEdit(item, userId),
       _ => false,
     };
   }
@@ -143,13 +200,109 @@ extension ModuleKindX on ModuleKind {
     return seId == userId && (status <= 2 || status == 4);
   }
 
+  static int _itemStatusCode(Map<String, dynamic> item) {
+    return int.tryParse(item['status']?.toString() ?? '') ?? -1;
+  }
+
+  static String _itemStatusText(Map<String, dynamic> item) {
+    return item['status']?.toString() ?? '';
+  }
+
+  static String _fieldServiceActionLabel(
+    Map<String, dynamic> item,
+    int userId,
+  ) {
+    final status = _itemStatusCode(item);
+    final issuedBy = int.tryParse(item['issuedBy']?.toString() ?? '') ?? 0;
+
+    if (issuedBy == userId && status == 0) return 'Edit';
+    if (status == 3) return 'Rejected';
+    if (status == 1 || status == 0) return 'Pending For Approval';
+    if (status == 2) return 'Approved';
+    return 'View';
+  }
+
+  static bool _fieldServiceOpensEdit(Map<String, dynamic> item, int userId) {
+    final status = _itemStatusCode(item);
+    final issuedBy = int.tryParse(item['issuedBy']?.toString() ?? '') ?? 0;
+    return issuedBy == userId && (status == 0 || status == 3);
+  }
+
+  static String _safetyImprovementActionLabel(
+    Map<String, dynamic> item,
+    int userId,
+  ) {
+    final status = _itemStatusText(item);
+    final assignUserId =
+        int.tryParse(item['assignUserId']?.toString() ?? '') ?? 0;
+    final assuedUserId =
+        int.tryParse(item['assuedUserId']?.toString() ?? '') ?? 0;
+
+    if ((assignUserId == userId || assuedUserId == userId) &&
+        status == 'New') {
+      return 'Take Action';
+    }
+    if (status == 'Pending') return 'Pending for Approval';
+    if (status == 'Approved') return 'Approved';
+    if (status == 'Rejected') return 'Rejected';
+    return 'View';
+  }
+
+  static bool _safetyImprovementOpensEdit(
+    Map<String, dynamic> item,
+    int userId,
+  ) {
+    final status = _itemStatusText(item);
+    final assuedUserId =
+        int.tryParse(item['assuedUserId']?.toString() ?? '') ?? 0;
+    return assuedUserId == userId && status == 'New';
+  }
+
+  static String _nearMissActionLabel(Map<String, dynamic> item) {
+    return switch (_itemStatusCode(item)) {
+      0 => 'Pending for Approval',
+      1 => 'Approved',
+      2 => 'Rejected',
+      _ => 'View',
+    };
+  }
+
+  static String _inspectionActionLabel(Map<String, dynamic> item, int userId) {
+    final status = _itemStatusText(item);
+    final siId = int.tryParse(item['siId']?.toString() ?? '') ?? 0;
+    final seId = int.tryParse(item['seId']?.toString() ?? '') ?? 0;
+    final issuedBy = int.tryParse(item['issuedBy']?.toString() ?? '') ?? 0;
+
+    if ((siId == userId || seId == userId || issuedBy == userId) &&
+        status == 'New') {
+      final issuedName = item['issuedName']?.toString().trim();
+      if (issuedName != null && issuedName.isNotEmpty) {
+        return 'Raised by $issuedName';
+      }
+      return 'Take Action';
+    }
+    if (status == 'Pending') return 'Pending for Approval';
+    if (status == 'Approved') return 'Approved';
+    if (status == 'Rejected') return 'Rejected';
+    return 'View';
+  }
+
   /// Status label for modules that still show approval workflow text.
   String historyStatusLabel(Map<String, dynamic> item) {
-    final status = item['status']?.toString();
-    if (status != null && status.isNotEmpty && status != 'null') {
-      return status;
-    }
     if (item['isDraft'] == true) return 'Draft';
+
+    return switch (this) {
+      ModuleKind.fieldService => _fieldServiceActionLabel(item, 0),
+      ModuleKind.safetyImprovement => _safetyImprovementActionLabel(item, 0),
+      ModuleKind.nearMiss => _nearMissActionLabel(item),
+      ModuleKind.inspection => _inspectionActionLabel(item, 0),
+      _ => _genericStatusLabel(item),
+    };
+  }
+
+  static String _genericStatusLabel(Map<String, dynamic> item) {
+    final status = _itemStatusText(item);
+    if (status.isNotEmpty && status != 'null') return status;
     return 'Pending for Approval';
   }
 
@@ -202,7 +355,7 @@ extension ModuleKindX on ModuleKind {
       };
 
   String get secondaryFieldLabel => switch (this) {
-        ModuleKind.suggestion => 'Improvement',
+        ModuleKind.suggestion => 'Suggestion for Improvement',
         ModuleKind.toolboxTalk => 'Key Points',
         ModuleKind.workPermit => 'Company / Notes',
         ModuleKind.walkAndTalk => 'Action Taken',
