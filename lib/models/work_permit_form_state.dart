@@ -132,45 +132,110 @@ class WorkPermitFormState {
   }
 
   /// Build precaution groups filtered by [permitTypeId] from API list.
+  /// Matches MobileWeb `getPrecautionsLstData` mapping (`precautions` → checklist).
   static List<PrecautionGroup> groupsFromApi(
     List<Map<String, dynamic>> apiData,
     int permitTypeId, {
     List<Map<String, dynamic>> existingMaps = const [],
   }) {
+    if (permitTypeId <= 0) {
+      return groupsFromExistingMaps(existingMaps);
+    }
+
     final filtered =
         apiData.where((g) => ProjectUsers.asInt(g['permitTypeId']) == permitTypeId);
 
-    return filtered.map((group) {
-      final precautions = group['precautions'];
+    final groups = <PrecautionGroup>[];
+    for (final group in filtered) {
+      // MobileWeb remaps `precautions` → `precautionsMaps`; accept either.
+      final rawList = group['precautions'] ?? group['precautionsMaps'];
+      if (rawList is! List) continue;
+
       final items = <PrecautionItem>[];
-      if (precautions is List) {
-        for (final raw in precautions) {
-          if (raw is! Map) continue;
-          final map = Map<String, dynamic>.from(raw);
-          final precautionId = ProjectUsers.asInt(map['id']);
-          final existing = existingMaps
-              .where((e) => ProjectUsers.asInt(e['precautionId']) == precautionId)
-              .toList();
-          final status =
-              existing.isNotEmpty ? ProjectUsers.asInt(existing.first['status']) : 0;
-          items.add(
-            PrecautionItem(
-              precautionId: precautionId,
-              precautionName: map['precaution']?.toString() ?? '',
-              precautionTypeId: ProjectUsers.asInt(group['id']),
-              precautionType: group['type']?.toString() ?? '',
-              permitType: ProjectUsers.asInt(group['permitTypeId']),
-              status: status,
+      for (final raw in rawList) {
+        if (raw is! Map) continue;
+        final map = Map<String, dynamic>.from(raw);
+
+        // Master list uses `id` / `precaution`; saved maps use `precautionId` / `precautionName`.
+        final precautionId =
+            ProjectUsers.asInt(map['id'] ?? map['precautionId']);
+        if (precautionId <= 0) continue;
+
+        final existing = existingMaps.where(
+          (e) => ProjectUsers.asInt(e['precautionId']) == precautionId,
+        );
+        final status = existing.isNotEmpty
+            ? ProjectUsers.asInt(existing.first['status'])
+            : ProjectUsers.asInt(map['status']);
+
+        final name = (map['precaution'] ?? map['precautionName'] ?? '')
+            .toString()
+            .trim();
+        if (name.isEmpty) continue;
+
+        items.add(
+          PrecautionItem(
+            precautionId: precautionId,
+            precautionName: name,
+            precautionTypeId: ProjectUsers.asInt(
+              group['id'] ?? map['precautionTypeId'],
             ),
-          );
-        }
+            precautionType: (group['type'] ?? map['precautionType'] ?? '')
+                .toString(),
+            permitType: ProjectUsers.asInt(
+              group['permitTypeId'] ?? map['permitType'] ?? map['permitId'],
+            ),
+            status: status,
+          ),
+        );
       }
-      return PrecautionGroup(
-        type: group['type']?.toString() ?? '',
-        permitTypeId: ProjectUsers.asInt(group['permitTypeId']),
-        items: items,
+
+      if (items.isEmpty) continue;
+      groups.add(
+        PrecautionGroup(
+          type: group['type']?.toString() ?? '',
+          permitTypeId: ProjectUsers.asInt(group['permitTypeId']),
+          items: items,
+        ),
       );
-    }).toList();
+    }
+
+    if (groups.isNotEmpty) return groups;
+    // Fallback: render whatever was saved on the permit record.
+    return groupsFromExistingMaps(existingMaps);
+  }
+
+  /// Group saved [precautionsMaps] when master Precautions list is unavailable.
+  static List<PrecautionGroup> groupsFromExistingMaps(
+    List<Map<String, dynamic>> existingMaps,
+  ) {
+    if (existingMaps.isEmpty) return const [];
+
+    final byType = <int, PrecautionGroup>{};
+    for (final raw in existingMaps) {
+      final map = Map<String, dynamic>.from(raw);
+      final typeId = ProjectUsers.asInt(map['precautionTypeId']);
+      final typeName = map['precautionType']?.toString() ?? 'Precautions';
+      final group = byType.putIfAbsent(
+        typeId,
+        () => PrecautionGroup(
+          type: typeName,
+          permitTypeId: ProjectUsers.asInt(map['permitType'] ?? map['permitId']),
+          items: [],
+        ),
+      );
+      group.items.add(
+        PrecautionItem(
+          precautionId: ProjectUsers.asInt(map['precautionId']),
+          precautionName: map['precautionName']?.toString() ?? '',
+          precautionTypeId: typeId,
+          precautionType: typeName,
+          permitType: ProjectUsers.asInt(map['permitType'] ?? map['permitId']),
+          status: ProjectUsers.asInt(map['status']),
+        ),
+      );
+    }
+    return byType.values.toList();
   }
 
   void loadFrom(Map<String, dynamic> item) {
@@ -308,7 +373,7 @@ class WorkPermitFormState {
       case 4:
         if (seImage.trim().isEmpty) return 'Attachment is required';
         if (seSignature.trim().isEmpty || seSignature == 'abcd') {
-          return 'Initial signature is required';
+          return 'Initials are required';
         }
     }
     return null;
@@ -336,8 +401,12 @@ class WorkPermitFormState {
     required int userId,
     required bool isDraft,
     Map<String, dynamic>? existing,
+    String? seName,
+    String? siName,
+    String? ehsInchargeName,
   }) {
     final now = DateTime.now().toIso8601String();
+    final isNew = id <= 0;
     final merged = existing != null && id > 0
         ? Map<String, dynamic>.from(existing)
         : <String, dynamic>{
@@ -348,6 +417,11 @@ class WorkPermitFormState {
             'isConfirmed': false,
             'seSiteVerify': false,
           };
+
+    final existingSeId = ProjectUsers.asInt(merged['seId']);
+    final existingCreatdDate = merged['creatdDate']?.toString();
+    final existingSeDate = merged['seDate']?.toString();
+    final existingIssuedDate = merged['issuedDate']?.toString();
 
     merged
       ..['id'] = id
@@ -366,7 +440,14 @@ class WorkPermitFormState {
       ..['endDate'] = _dateOnly(endDate)
       ..['startTime'] = startTime
       ..['endTime'] = endTime
-      ..['issuedDate'] = now
+      ..['issuedDate'] = isNew || existingIssuedDate == null || existingIssuedDate.isEmpty
+          ? now
+          : existingIssuedDate
+      ..['creatdDate'] = isNew ||
+              existingCreatdDate == null ||
+              existingCreatdDate.isEmpty
+          ? now
+          : existingCreatdDate
       ..['instruments'] = instruments.map((e) => e.toJson()).toList()
       ..['noOfWorkers'] = noOfWorkers
       ..['isPPEs'] = isPPEs
@@ -378,11 +459,23 @@ class WorkPermitFormState {
       ..['seComment'] = seComment.trim()
       ..['seImage'] = seImage
       ..['seSignature'] = seSignature.isEmpty ? 'abcd' : seSignature
-      ..['seId'] = merged['seId'] ?? userId
+      ..['seId'] = isNew ? userId : (existingSeId > 0 ? existingSeId : userId)
       ..['closerId'] = merged['closerId'] ?? userId
-      ..['seDate'] = merged['seDate'] ?? now
+      ..['seDate'] = isNew || existingSeDate == null || existingSeDate.isEmpty
+          ? now
+          : existingSeDate
       ..['isDraft'] = isDraft
       ..['status'] = isDraft ? 0 : 1;
+
+    if (seName != null && seName.trim().isNotEmpty) {
+      merged['seName'] = seName.trim();
+    }
+    if (siName != null && siName.trim().isNotEmpty) {
+      merged['siName'] = siName.trim();
+    }
+    if (ehsInchargeName != null && ehsInchargeName.trim().isNotEmpty) {
+      merged['ehsInchargeName'] = ehsInchargeName.trim();
+    }
 
     return merged;
   }

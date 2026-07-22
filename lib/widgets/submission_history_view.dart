@@ -7,6 +7,7 @@ import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/widgets/module_icon_strip.dart';
+import 'package:insafehands/widgets/work_permit_history_card.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -15,12 +16,15 @@ class SubmissionHistoryView extends StatefulWidget {
   const SubmissionHistoryView({
     super.key,
     required this.modules,
+    this.stripModules,
     this.initialModule,
     this.showCreateButton = false,
     this.onCreate,
   });
 
   final List<ModuleKind> modules;
+  /// Top icon strip — defaults to [modules]. Use [dashboardModuleStrip] for all tabs.
+  final List<ModuleKind>? stripModules;
   final ModuleKind? initialModule;
   final bool showCreateButton;
   final VoidCallback? onCreate;
@@ -97,6 +101,10 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
 
   void _onModuleSelected(ModuleKind kind) {
     if (kind == _selected) return;
+    if (!widget.modules.contains(kind)) {
+      context.go(kind.postSaveRoute);
+      return;
+    }
     setState(() {
       _selected = kind;
       _items = _cache[kind] ?? [];
@@ -214,6 +222,11 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
       return;
     }
 
+    if (_selected.historyOpensApproval(item, user.id)) {
+      context.push(_selected.approveRouteFor(recordId), extra: item);
+      return;
+    }
+
     context.push(_selected.viewRoute(recordId), extra: item);
   }
 
@@ -226,7 +239,7 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
       children: [
         const SizedBox(height: 8),
         ModuleIconStrip(
-          modules: widget.modules,
+          modules: widget.stripModules ?? widget.modules,
           selected: _selected,
           onSelected: _onModuleSelected,
         ),
@@ -318,6 +331,15 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                               final actionLabel = userId == null
                                   ? null
                                   : _selected.historyActionLabel(item, userId);
+                              if (_selected == ModuleKind.workPermit) {
+                                return WorkPermitHistoryCard(
+                                  item: item,
+                                  actionLabel: actionLabel,
+                                  onAction: actionLabel == null
+                                      ? null
+                                      : () => _onHistoryAction(item),
+                                );
+                              }
                               return _SubmissionCard(
                                 title: _selected.title,
                                 icon: _selected.icon,

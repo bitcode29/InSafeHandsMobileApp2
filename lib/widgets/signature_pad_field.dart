@@ -1,13 +1,13 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:insafehands/config/app_theme.dart';
+import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
 
-/// Simple signature pad that exports a base64 PNG data URL.
+/// Simple initials pad that exports a base64 PNG data URL.
 class SignaturePadField extends StatefulWidget {
   const SignaturePadField({
     super.key,
@@ -23,6 +23,8 @@ class SignaturePadField extends StatefulWidget {
 }
 
 class _SignaturePadFieldState extends State<SignaturePadField> {
+  static const _padHeight = 140.0;
+
   final List<Offset?> _points = [];
   final GlobalKey _boundaryKey = GlobalKey();
   bool _editing = true;
@@ -45,16 +47,23 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
   Future<void> _export() async {
     final boundary = _boundaryKey.currentContext?.findRenderObject();
     if (boundary is! RenderRepaintBoundary) return;
-    final image = await boundary.toImage(pixelRatio: 2);
+    final image = await boundary.toImage(pixelRatio: 1);
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     if (byteData == null) return;
-    final encoded = base64Encode(byteData.buffer.asUint8List());
-    final dataUrl = 'data:image/png;base64,$encoded';
-    widget.onSignatureChanged(dataUrl);
-    setState(() {
-      _previewBytes = byteData.buffer.asUint8List();
-      _editing = false;
-    });
+    image.dispose();
+    try {
+      final dataUrl = bytesToJpegDataUrl(byteData.buffer.asUint8List());
+      widget.onSignatureChanged(dataUrl);
+      setState(() {
+        _previewBytes = byteData.buffer.asUint8List();
+        _editing = false;
+      });
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
   }
 
   void _clear() {
@@ -64,6 +73,36 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
       _editing = true;
     });
     widget.onSignatureChanged('');
+  }
+
+  Widget _buildPad() {
+    return RepaintBoundary(
+      key: _boundaryKey,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: ColoredBox(
+          color: Colors.white,
+          child: SizedBox(
+            height: _padHeight,
+            width: double.infinity,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (details) {
+                setState(() => _points.add(details.localPosition));
+              },
+              onPanUpdate: (details) {
+                setState(() => _points.add(details.localPosition));
+              },
+              onPanEnd: (_) => setState(() => _points.add(null)),
+              child: CustomPaint(
+                painter: _SignaturePainter(_points),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -80,7 +119,12 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.memory(_previewBytes!, height: 140, fit: BoxFit.contain),
+              child: Image.memory(
+                _previewBytes!,
+                height: _padHeight,
+                width: double.infinity,
+                fit: BoxFit.contain,
+              ),
             ),
           ),
           Align(
@@ -88,7 +132,7 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
             child: TextButton.icon(
               onPressed: _clear,
               icon: const Icon(Icons.edit_outlined, size: 18),
-              label: const Text('Edit signature'),
+              label: const Text('Edit initials'),
             ),
           ),
         ],
@@ -98,41 +142,30 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RepaintBoundary(
-          key: _boundaryKey,
-          child: Container(
-            height: 140,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            child: GestureDetector(
-              onPanUpdate: (details) {
-                setState(() => _points.add(details.localPosition));
-              },
-              onPanEnd: (_) => setState(() => _points.add(null)),
-              child: CustomPaint(
-                painter: _SignaturePainter(_points),
-                size: Size.infinite,
-              ),
-            ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey.shade300),
           ),
+          child: _buildPad(),
         ),
         const SizedBox(height: 8),
         Row(
           children: [
             TextButton(onPressed: _clear, child: const Text('Clear')),
             const Spacer(),
-            ElevatedButton(
+            FilledButton(
               onPressed: _points.whereType<Offset>().isEmpty ? null : _export,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brandBlack,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brandBlue,
                 foregroundColor: Colors.white,
+                disabledBackgroundColor:
+                    AppColors.brandBlue.withValues(alpha: 0.45),
+                disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
                 minimumSize: const Size(0, 48),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: const Text('Save signature'),
+              child: const Text('Save initials'),
             ),
           ],
         ),

@@ -183,15 +183,16 @@ class AppTheme {
         unselectedItemColor: AppColors.brandBlue,
         type: BottomNavigationBarType.fixed,
         elevation: 8,
-        selectedLabelStyle: AppTypography.captionStyle(
-          color: AppColors.brandBlue,
-        ).copyWith(
+        selectedLabelStyle: const TextStyle(
+          color: AppColors.brandBlack,
           fontWeight: FontWeight.w800,
           fontSize: AppTypography.navLabel,
         ),
-        unselectedLabelStyle: AppTypography.captionStyle(
-          color: AppColors.brandBlue,
-        ).copyWith(fontSize: AppTypography.navLabel),
+        unselectedLabelStyle: const TextStyle(
+          color: AppColors.brandBlack,
+          fontWeight: FontWeight.w700,
+          fontSize: AppTypography.navLabel,
+        ),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: AppColors.brandBlue,

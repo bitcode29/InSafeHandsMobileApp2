@@ -74,7 +74,7 @@ class ModuleExtendedFields extends StatelessWidget {
           _dropdown<int>(
             label: 'Permit Type *',
             value: formState.permitId == 0 ? null : formState.permitId,
-            items: WorkPermitConstants.permitTypes
+            items: WorkPermitConstants.orderedPermitTypes
                 .map(
                   (p) => DropdownMenuItem<int>(
                     value: p.id,
@@ -239,7 +239,7 @@ class ModuleExtendedFields extends StatelessWidget {
             (kind == ModuleKind.toolboxTalk ||
                 kind == ModuleKind.walkAndTalk)) ...[
           const SizedBox(height: 20),
-          _sectionTitle('Attachment & Signature'),
+          _sectionTitle('Attachment & Initials'),
           const SizedBox(height: 8),
           _mediaPreview(
             title: 'Attachment',
@@ -247,7 +247,7 @@ class ModuleExtendedFields extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _mediaPreview(
-            title: 'Signature',
+            title: 'Initials',
             data: (existingItem!['issuedSignature'] ?? existingItem!['signature'])
                 ?.toString(),
           ),

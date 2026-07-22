@@ -1,9 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/models/work_permit_constants.dart';
@@ -11,9 +8,11 @@ import 'package:insafehands/models/work_permit_form_state.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/form_date_time.dart';
+import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/widgets/app_select_field.dart';
 import 'package:insafehands/widgets/instruments_editor.dart';
+import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/precaution_checklist.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
 import 'package:insafehands/widgets/work_permit_stepper.dart';
@@ -85,6 +84,7 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
       final precautions = await _api.getPrecautions();
 
       Map<String, dynamic>? record;
+      String? loadError;
       final initialId = ProjectUsers.asInt(widget.initialItem?['id']);
       if (initialId > 0) {
         final fetched = await _api.getModuleById(
@@ -93,7 +93,8 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
         if (fetched.isSuccess && fetched.data != null) {
           record = fetched.data;
         } else {
-          record = widget.initialItem;
+          // History list items are sparse — do not bind them as full edit data.
+          loadError = fetched.message ?? 'Unable to load work permit #$initialId';
         }
       }
 
@@ -110,9 +111,23 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
         _loading = false;
       });
       _refreshPrecautions();
+      if (loadError != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(loadError),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to load work permit'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     }
   }
 
@@ -127,30 +142,49 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
     _subReasonController.text = _form.subContractorReason;
     _commentController.text = _form.seComment;
 
+    // Keep saved checklist answers available even before master Precautions load.
     final existingMaps = record['precautionsMaps'];
     if (existingMaps is List) {
-      _form.applyPrecautionsFromExisting(
-        existingMaps.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
-      );
+      final maps = existingMaps
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      if (maps.isNotEmpty) {
+        _form.precautionGroups =
+            WorkPermitFormState.groupsFromExistingMaps(maps);
+      }
     }
   }
 
-  void _refreshPrecautions() {
-    if (_form.permitId <= 0) {
-      setState(() => _form.precautionGroups = []);
-      return;
-    }
+  List<Map<String, dynamic>> _existingPrecautionMaps() {
     final existingMaps = _existing?['precautionsMaps'];
-    final maps = existingMaps is List
-        ? existingMaps.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-        : <Map<String, dynamic>>[];
-    setState(() {
-      _form.precautionGroups = WorkPermitFormState.groupsFromApi(
+    if (existingMaps is! List) return const [];
+    return existingMaps
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  void _refreshPrecautions() {
+    final maps = _existingPrecautionMaps();
+    List<PrecautionGroup> groups = const [];
+
+    // Master Precautions list filtered by permit type (create + edit).
+    if (_form.permitId > 0) {
+      groups = WorkPermitFormState.groupsFromApi(
         _rawPrecautions,
         _form.permitId,
         existingMaps: maps,
       );
-    });
+    }
+
+    // Edit fallback: always show saved precautionsMaps if master list is empty
+    // or permit type failed to bind (do not clear attached checklist answers).
+    if (groups.isEmpty && maps.isNotEmpty) {
+      groups = WorkPermitFormState.groupsFromExistingMaps(maps);
+    }
+
+    setState(() => _form.precautionGroups = groups);
   }
 
   List<Map<String, dynamic>> _usersForRole(int role) {
@@ -167,13 +201,17 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
   }
 
   Future<void> _pickImage(ValueChanged<String> onPicked) async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    final dataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-    onPicked(dataUrl);
-    setState(() {});
+    try {
+      final dataUrl = await pickCompressedImageDataUrl();
+      if (dataUrl == null) return;
+      onPicked(dataUrl);
+      setState(() {});
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
+      );
+    }
   }
 
   void _syncControllersToForm() {
@@ -208,6 +246,17 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
     setState(() => _step++);
   }
 
+  String _formatSaveError(String? message) {
+    final text = message?.trim();
+    if (text == null || text.isEmpty) {
+      return 'Unable to save work permit';
+    }
+    if (text.toLowerCase().contains('something went wrong')) {
+      return 'Upload failed. Please use a smaller photo or retake the attachment.';
+    }
+    return text;
+  }
+
   Future<void> _submit() async {
     _syncControllersToForm();
     final error = _form.validateStep(4);
@@ -220,10 +269,18 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
     if (user == null) return;
 
     setState(() => _submitting = true);
+    final projectUsers = ProjectUsers.usersOf(_projects, _form.projectId);
+    final seName = ProjectUsers.nameForId(projectUsers, user.id) ?? user.fullName;
+    final siName = ProjectUsers.nameForId(projectUsers, _form.siId);
+    final ehsInchargeName =
+        ProjectUsers.nameForId(projectUsers, _form.ehsInchargeId);
     final payload = _form.buildPayload(
       userId: user.id,
       isDraft: false,
       existing: _existing,
+      seName: seName,
+      siName: siName,
+      ehsInchargeName: ehsInchargeName,
     );
 
     try {
@@ -251,7 +308,7 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result.message ?? 'Unable to save work permit'),
+            content: Text(_formatSaveError(result.message)),
             backgroundColor: AppColors.danger,
           ),
         );
@@ -328,12 +385,14 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
     required ValueChanged<int?> onChanged,
     bool required = false,
     bool enabled = true,
+    String? placeholder,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppSelectField<int>(
         label: label,
         required: required,
+        placeholder: placeholder,
         value: value,
         options: options,
         onChanged: onChanged,
@@ -341,6 +400,10 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
       ),
     );
   }
+
+  String get _selectedPermitTitle => _form.permitId > 0
+      ? WorkPermitConstants.titleForId(_form.permitId)
+      : 'Work Permit';
 
   DateTime _combinedStart() =>
       FormDateTime.combine(_form.startDate, _form.startTime) ?? _form.startDate;
@@ -516,10 +579,12 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
   }
 
   Widget _buildStep1() {
+    final permitTitle = _selectedPermitTitle;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _stepHeader('Work Permit'),
+        _stepHeader(permitTitle),
         _selectField(
           label: 'Activity Group',
           required: true,
@@ -557,8 +622,9 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
         _selectField(
           label: 'Work Permit',
           required: true,
+          placeholder: 'Select Work Permit',
           value: _form.permitId == 0 ? null : _form.permitId,
-          options: WorkPermitConstants.permitTypes
+          options: WorkPermitConstants.orderedPermitTypes
               .map(
                 (p) => AppSelectOption<int>(value: p.id, label: p.name),
               )
@@ -785,7 +851,7 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
           decoration: _inputDecoration(hint: 'Comment'),
         ),
         const SizedBox(height: 12),
-        _label('Initial', required: true),
+        _label('Initials', required: true),
         SignaturePadField(
           initialData: _form.seSignature,
           onSignatureChanged: (v) => _form.seSignature = v,
@@ -802,28 +868,10 @@ class _CreateWorkPermitScreenState extends State<CreateWorkPermitScreen> {
       color: AppColors.cream,
       child: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-            color: AppColors.brandYellow,
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: _goBack,
-                  icon: const Icon(Icons.arrow_back_rounded, color: AppColors.brandBlue),
-                ),
-                Expanded(
-                  child: Text(
-                    isEdit ? 'Edit Work Permit' : 'Create Work Permit',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                      color: AppColors.brandBlue,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          PageSubHeader(
+            title: isEdit ? 'Edit Work Permit' : 'Create Work Permit',
+            detail: _form.permitId > 0 ? _selectedPermitTitle : null,
+            onBack: _goBack,
           ),
           WorkPermitStepper(currentStep: _step),
           Expanded(

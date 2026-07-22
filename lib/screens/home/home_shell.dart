@@ -80,42 +80,129 @@ class HomeShell extends StatelessWidget {
   Future<void> _confirmLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.brandYellow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.brandBlue, width: 2),
-        ),
-        title: const Text(
-          'Are you sure?',
-          style: TextStyle(
-            color: AppColors.brandBlue,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        content: const Text(
-          'You want to logout...!!',
-          style: TextStyle(color: AppColors.brandBlack),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AppColors.brandBlue),
+      barrierColor: AppColors.brandBlue.withValues(alpha: 0.45),
+      builder: (context) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.brandYellow,
+                  Color(0xFFFFF8E8),
+                ],
+                stops: [0, 0.38],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.brandBlue.withValues(alpha: 0.22),
+                  blurRadius: 28,
+                  offset: const Offset(0, 14),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.9),
+                      border: Border.all(
+                        color: AppColors.brandBlue.withValues(alpha: 0.12),
+                        width: 1.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.brandBlue.withValues(alpha: 0.12),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.logout_rounded,
+                      size: 34,
+                      color: AppColors.brandBlue,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Log out?',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.sectionTitleStyle(
+                      color: AppColors.brandBlue,
+                    ).copyWith(fontWeight: FontWeight.w800, fontSize: 22),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'You will be signed out of InSafeHands on this device.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.brandBlack.withValues(alpha: 0.72),
+                      height: 1.4,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(context, false),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.brandBlue,
+                            side: BorderSide(
+                              color: AppColors.brandBlue.withValues(alpha: 0.35),
+                              width: 1.5,
+                            ),
+                            minimumSize: const Size(0, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(context, true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.brandBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            minimumSize: const Size(0, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Log out',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(88, 40),
-              backgroundColor: AppColors.brandBlue,
-              foregroundColor: AppColors.accentLime,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Yes'),
-          ),
-        ],
-      ),
+        );
+      },
     );
 
     if (confirmed == true && context.mounted) {
@@ -451,11 +538,11 @@ class _NavItem extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 label,
-                style: AppTypography.captionStyle(
-                  color: AppColors.brandBlue,
-                ).copyWith(
+                style: TextStyle(
+                  color: AppColors.brandBlack,
                   fontSize: AppTypography.navLabel,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                  height: 1.15,
                 ),
               ),
             ],

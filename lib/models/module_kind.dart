@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/models/checklist_constants.dart';
 import 'package:insafehands/models/work_permit_constants.dart';
+import 'package:insafehands/utils/work_permit_history.dart';
 
 /// Checklist / incident / inspection modules that support Create New.
 enum ModuleKind {
@@ -14,6 +15,28 @@ enum ModuleKind {
   nearMiss,
   inspection,
 }
+
+/// Dashboard metric modules — matches MobileWeb DashboardCards order.
+const dashboardModuleStrip = [
+  ModuleKind.safetyImprovement,
+  ModuleKind.inspection,
+  ModuleKind.workPermit,
+  ModuleKind.nearMiss,
+  ModuleKind.toolboxTalk,
+  ModuleKind.suggestion,
+  ModuleKind.walkAndTalk,
+  ModuleKind.fieldService,
+];
+
+/// Checklist submission-history modules (excludes incident / inspection).
+const checklistHistoryModules = [
+  ModuleKind.suggestion,
+  ModuleKind.toolboxTalk,
+  ModuleKind.workPermit,
+  ModuleKind.walkAndTalk,
+  ModuleKind.fieldService,
+  ModuleKind.safetyImprovement,
+];
 
 extension ModuleKindChecklistQuery on ModuleKind {
   String get checklistQueryValue => switch (this) {
@@ -108,11 +131,18 @@ extension ModuleKindX on ModuleKind {
 
   String viewRoute(int id) => '$listRoute/view/$id';
 
-  String getByIdPath(int id) => '$apiBase${AppConfig.getByIdPath}$id';
+  /// Work Permit uses `Permit/byId/{id}`; other modules use `/GetById/`.
+  String getByIdPath(int id) => switch (this) {
+        ModuleKind.workPermit => '$apiBase${AppConfig.permitByIdPath}$id',
+        _ => '$apiBase${AppConfig.getByIdPath}$id',
+      };
 
-  /// Walk & Talk and Work Permit re-fetch the full record before edit (MobileWeb).
+  /// Modules that should re-fetch the full record when opening view/edit.
   bool get fetchRecordOnOpen =>
-      this == ModuleKind.walkAndTalk || this == ModuleKind.workPermit;
+      this == ModuleKind.walkAndTalk ||
+      this == ModuleKind.workPermit ||
+      this == ModuleKind.inspection ||
+      this == ModuleKind.nearMiss;
 
   /// Compact label under top icons (Auth0App style).
   String get shortName => switch (this) {
@@ -152,7 +182,11 @@ extension ModuleKindX on ModuleKind {
   /// Button label — matches MobileWeb history templates.
   String historyActionLabel(Map<String, dynamic> item, int userId) {
     if (this == ModuleKind.workPermit) {
-      return _workPermitOpensEdit(item, userId) ? 'Edit' : 'View';
+      if (_workPermitOpensEdit(item, userId)) return 'Edit';
+      if (WorkPermitHistory.isSiApprovalPending(item, userId)) {
+        return 'Pending For Approval';
+      }
+      return 'View';
     }
     if (usesEditViewHistoryAction) {
       final isRead = _historyIsRead(item);
@@ -193,6 +227,18 @@ extension ModuleKindX on ModuleKind {
       _ => false,
     };
   }
+
+  /// Area In-charge / other role approval action (not SE edit).
+  bool historyOpensApproval(Map<String, dynamic> item, int userId) {
+    if (this == ModuleKind.workPermit) {
+      return WorkPermitHistory.isSiApprovalPending(item, userId);
+    }
+    return false;
+  }
+
+  String get approveRoute => '$listRoute/approve';
+
+  String approveRouteFor(int id) => '$listRoute/approve/$id';
 
   static bool _workPermitOpensEdit(Map<String, dynamic> item, int userId) {
     final seId = int.tryParse(item['seId']?.toString() ?? '') ?? 0;
@@ -456,6 +502,38 @@ extension ModuleKindX on ModuleKind {
         MapEntry('Action taken', read('action')),
         MapEntry('Summary', read('summary')),
       ],
+      ModuleKind.inspection => [
+        MapEntry('Status', read('status')),
+        MapEntry('Time', read('time')),
+        MapEntry('Checklist', read('observationAction')),
+        MapEntry('Activity group', read('activityGroupName')),
+        MapEntry('Activity', read('activityName')),
+        MapEntry(
+          'Subcontractor',
+          item['isApplicable'] == true ? 'Applicable' : 'Not Applicable',
+        ),
+        MapEntry('Unsafe Act / Condition', read('conditions')),
+        MapEntry('Hazards', read('hazardsName')),
+        MapEntry('Hazards type', read('hazardTypeName')),
+        MapEntry('Inspection type', read('inspectionTypeName')),
+        MapEntry('Observation', read('observation')),
+        MapEntry('Risk exposure', read('riskExposureName')),
+        MapEntry('Risk severity', read('riskSecurityName')),
+        MapEntry('Risk likelihood', read('likelihoodName')),
+        MapEntry('Risk level', read('riskLevelName')),
+        MapEntry('Expected closure date', read('expectDate')),
+        MapEntry('Expected closure time', read('expectTime')),
+        MapEntry('Action', read('action')),
+        MapEntry('Assign to', read('assignTo')),
+        MapEntry('Site Engineer', read('seName')),
+        MapEntry('Area Incharge', read('siName')),
+      ],
+      ModuleKind.nearMiss => [
+        MapEntry('Status', read('status')),
+        MapEntry('Time', read('time')),
+        MapEntry('Description', read('description')),
+        MapEntry('Action', read('action')),
+      ],
       _ => [
         MapEntry(primaryFieldLabel, primaryValueFromItem(item)),
         MapEntry(secondaryFieldLabel, secondaryValueFromItem(item)),
@@ -476,6 +554,8 @@ extension ModuleKindX on ModuleKind {
   }) {
     final now = DateTime.now();
     final date = now.toIso8601String();
+    final dateOnly =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final time =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
@@ -488,7 +568,7 @@ extension ModuleKindX on ModuleKind {
           'improvement': secondary,
           'issuedId': userId,
           'issuedSignDate': date,
-          'date': date,
+          'date': dateOnly,
           'time': time,
           'isDraft': isDraft,
           'isDelete': false,
@@ -565,10 +645,17 @@ extension ModuleKindX on ModuleKind {
           'description': primary,
           'remarks': secondary,
           'issuedId': userId,
-          'date': date,
+          'issuedBy': userId,
+          'date': dateOnly,
           'time': time,
           'isDraft': isDraft,
           'isDelete': false,
+          'checkListMaps': <Map<String, dynamic>>[],
+          'activityGroupId': 0,
+          'activityId': 0,
+          'assignToId': 0,
+          'lineManagerId': 0,
+          'status': 0,
         },
       ModuleKind.safetyImprovement => {
           'id': 0,
@@ -577,22 +664,68 @@ extension ModuleKindX on ModuleKind {
           'description': primary,
           'improvement': secondary,
           'issuedId': userId,
-          'date': date,
+          'assuedUserId': userId,
+          'date': dateOnly,
           'time': time,
           'isDraft': isDraft,
           'isDelete': false,
+          'status': 'New',
+          'createdBy': userId.toString(),
+          'updatedBy': userId.toString(),
+          'approvedDate': date,
+          'approveComment': '',
+          'approvedSignature': '',
+          'approverdImage': '',
+          'assignImages': '',
+          'assuedImages': '',
+          'assignSignDate': date,
+          'assuedSignDate': date,
+          'assignSignature': 'abcd',
+          'assuedSignature': 'abcd',
+          'assignDescription': '',
+          'assuedDescription': '',
+          'assignUserLocation': '',
+          'assuedUserLocation': '',
+          'activityGroupId': 0,
+          'activityId': 0,
+          'observationAction': '',
+          'segment': '',
+          'assignUserId': 0,
+          'safetyImprovmentMaps': <Map<String, dynamic>>[],
         },
       ModuleKind.nearMiss => {
           'id': 0,
           'projectId': projectId,
           'location': location,
+          'issue': primary,
+          'concern': primary,
+          'improvement': secondary.isNotEmpty ? secondary : primary,
           'description': primary,
           'action': secondary,
+          'images': '',
+          'signature': '',
           'issuedId': userId,
-          'date': date,
+          'assignToId': 0,
+          'selectedUserId': 0,
+          'activityGroupId': 0,
+          'activityId': 0,
+          'incidentAction': 'Near Miss',
+          'date': dateOnly,
           'time': time,
           'isDraft': isDraft,
           'isDelete': false,
+          'isApplicableSubContractor': false,
+          'subContractorId': 0,
+          'subContractorReason': '',
+          'subContractorAttachment': '',
+          'isApplicableWorker': false,
+          'workerId': 0,
+          'workerReason': '',
+          'workerAttachment': '',
+          'signDate': date,
+          'status': 0,
+          'createdBy': userId.toString(),
+          'updatedBy': userId.toString(),
         },
       ModuleKind.inspection => {
           'id': 0,
@@ -674,6 +807,10 @@ extension ModuleKindX on ModuleKind {
         merged['description'] = primary;
         merged['improvement'] = secondary;
       case ModuleKind.nearMiss:
+        merged['issue'] = primary;
+        merged['concern'] = primary;
+        merged['improvement'] =
+            secondary.isNotEmpty ? secondary : primary;
         merged['description'] = primary;
         merged['action'] = secondary;
       case ModuleKind.inspection:

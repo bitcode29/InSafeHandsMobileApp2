@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_layout.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/providers/auth_provider.dart';
@@ -182,11 +183,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           itemCount: metrics.length,
                           itemBuilder: (context, index) {
                             final item = metrics[index];
+                            final listRoute =
+                                dashboardListRouteForLabel(item.label);
                             return AppMetricCard(
                               icon: moduleIconFor(item.label),
                               count: item.count,
                               label: item.label,
                               layout: AppMetricCardLayout.horizontal,
+                              onTap: listRoute == null
+                                  ? null
+                                  : () => context.go(listRoute),
                             );
                           },
                         ),

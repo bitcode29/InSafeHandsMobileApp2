@@ -1,13 +1,26 @@
+import 'package:insafehands/utils/project_users.dart';
+
 /// Work permit type options and PPE list — mirrors MobileWeb wrok-permit-docs.service.
 class WorkPermitConstants {
   WorkPermitConstants._();
 
+  /// Stored [permitId] values — matches MobileWeb ObservationData / API permit types.
   static const permitTypes = [
     (id: 1, name: 'General work permit'),
     (id: 2, name: 'Electrical work permit'),
     (id: 3, name: 'Height work permit'),
     (id: 4, name: 'Hot work permit'),
+    (id: 5, name: 'Customers work permit'),
+    (id: 6, name: 'Isolation work permit'),
   ];
+
+  /// Display order in pickers — matches MobileWeb create-popup checklist, plus API types.
+  static const permitTypeDisplayOrder = [2, 1, 3, 4, 5, 6];
+
+  static List<({int id, String name})> get orderedPermitTypes => [
+        for (final id in permitTypeDisplayOrder)
+          permitTypes.firstWhere((p) => p.id == id),
+      ];
 
   static const ppeItems = [
     (id: 1, name: 'Electrical insultation gloves'),
@@ -33,12 +46,14 @@ class WorkPermitConstants {
   }
 
   static String nameForId(dynamic id) {
-    final key = int.tryParse(id?.toString() ?? '') ?? 0;
+    final key = ProjectUsers.asInt(id);
     return permitTypes
         .where((p) => p.id == key)
         .map((p) => p.name)
         .firstOrNull ?? id?.toString() ?? '-';
   }
+
+  static String titleForId(int id) => nameForId(id);
 }
 
 extension _FirstOrNull<T> on Iterable<T> {

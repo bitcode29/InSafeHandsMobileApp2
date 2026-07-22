@@ -4,7 +4,7 @@ class AppConfig {
 
   static const String appName = 'InSafeHands';
   static const String welcomeTitle = 'IN Safe Hands';
-  static const String appVersion = '1.0.0.1';
+  static const String appVersion = '1.0.0.6';
   static String get versionLabel => 'Version $appVersion';
 
   /// EHS Test Site API
@@ -38,8 +38,15 @@ class AppConfig {
   static const String createPath = '/Create';
   static const String updatePath = '/Update';
   static const String getByIdPath = '/GetById/';
+  /// Work Permit uses MobileWeb `Permit/byId/{id}` (not `/GetById/`).
+  static const String permitByIdPath = '/byId/';
+  static const String changeStatusPath = '/ChangeStatus';
   static const String getByPagePath = '/GetByPage';
   static const String notificationsByUserUrl = 'Notification/GetByUserId/';
+  static const String notificationDeleteByIdsUrl = 'Notification/DeleteByIds';
   static const String precautionsUrl = 'Precautions';
   static const String toolboxTalkTypeUrl = 'ToolboxTalkType';
+  static const String riskLevelUrl = 'RiskLevel';
+  static const String riskLevelHazardsUrl = 'RiskLevel/Hazards';
+  static const String riskLevelHazardsTypeUrl = 'RiskLevel/HazardsTypeInspection';
 }

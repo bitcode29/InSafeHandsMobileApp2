@@ -10,6 +10,7 @@ import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/widgets/app_select_field.dart';
+import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
 import 'package:insafehands/widgets/work_permit_stepper.dart';
 import 'package:provider/provider.dart';
@@ -647,28 +648,9 @@ class _CreateToolboxTalkScreenState extends State<CreateToolboxTalkScreen> {
       color: AppColors.cream,
       child: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-            color: AppColors.brandYellow,
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: _goBack,
-                  icon: const Icon(Icons.arrow_back_rounded, color: AppColors.brandBlue),
-                ),
-                Expanded(
-                  child: Text(
-                    isEdit ? 'Edit Toolbox Talk' : 'Create Toolbox Talk',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                      color: AppColors.brandBlue,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          PageSubHeader(
+            title: isEdit ? 'Edit Toolbox Talk' : 'Create Toolbox Talk',
+            onBack: _goBack,
           ),
           WorkPermitStepper(currentStep: _step, totalSteps: 3),
           Expanded(

@@ -5,6 +5,28 @@ class DashboardMetric {
   final dynamic count;
 }
 
+/// Maps dashboard card labels to checklist / list routes (MobileWeb count-widget).
+String? dashboardListRouteForLabel(String label) {
+  final key = label.toLowerCase().replaceAll(RegExp(r'[\s_\-]'), '');
+  return switch (key) {
+    'safetyimprovementslip' ||
+    'safetyimprovement' ||
+    'sis' =>
+      '/home/checklist?module=sis',
+    'inspection' || 'ehsinspection' => '/home/inspections',
+    'workpermit' || 'ptw' => '/home/checklist?module=ptw',
+    'nearmiss' => '/home/incident',
+    'toolboxtalk' || 'tbt' => '/home/checklist?module=tbt',
+    'suggestion' || 'ehssuggestion' => '/home/checklist?module=suggestion',
+    'walktalk' || 'walkandtalk' => '/home/checklist?module=walk-and-talk',
+    'fieldserviceemployees' ||
+    'fieldservice' ||
+    'fse' =>
+      '/home/checklist?module=fse',
+    _ => null,
+  };
+}
+
 /// Parses one dashboard tab's models — matches MobileWeb count-widget behavior.
 List<DashboardMetric> metricsForDashboardTab(
   List<dynamic> dashboardData,

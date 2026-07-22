@@ -4,7 +4,10 @@ import 'dart:convert';
 class ProjectUsers {
   static int asInt(dynamic value) {
     if (value is int) return value;
-    return int.tryParse(value?.toString() ?? '') ?? 0;
+    if (value is num) return value.round();
+    final text = value?.toString().trim() ?? '';
+    if (text.isEmpty) return 0;
+    return int.tryParse(text) ?? double.tryParse(text)?.round() ?? 0;
   }
 
   static List<Map<String, dynamic>> usersOf(
@@ -77,6 +80,14 @@ class ProjectUsers {
     final last = user['lastName']?.toString() ?? '';
     final name = '$first $last'.trim();
     return name.isEmpty ? 'User ${asInt(user['id'])}' : name;
+  }
+
+  static String? nameForId(List<Map<String, dynamic>> users, int userId) {
+    if (userId <= 0) return null;
+    for (final user in users) {
+      if (asInt(user['id']) == userId) return userLabel(user);
+    }
+    return null;
   }
 
   /// Returns [value] only when exactly one dropdown item matches it.

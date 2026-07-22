@@ -25,6 +25,7 @@ class AppTypography {
 
   static const double display = 26;
   static const double pageTitle = 22;
+  static const double subHeader = 15;
   static const double sectionTitle = 18;
   static const double cardTitle = 17;
   static const double body = 15;
@@ -44,6 +45,14 @@ class AppTypography {
         color: color,
         height: 1.2,
         letterSpacing: -0.2,
+      );
+
+  /// Secondary header under the shell title (create / edit / detail).
+  static TextStyle subHeaderStyle({Color? color}) => TextStyle(
+        fontSize: subHeader,
+        fontWeight: FontWeight.w700,
+        color: color,
+        height: 1.25,
       );
 
   static TextStyle sectionTitleStyle({Color? color}) => TextStyle(
@@ -98,10 +107,9 @@ class AppTypography {
   static TextStyle iconLabelStyle({Color? color, bool selected = false}) =>
       TextStyle(
         fontSize: iconLabel,
-        fontWeight: FontWeight.w700,
+        fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
         color: color,
         height: 1.15,
-        decoration: selected ? TextDecoration.underline : TextDecoration.none,
-        decorationThickness: 2,
+        decoration: TextDecoration.none,
       );
 }

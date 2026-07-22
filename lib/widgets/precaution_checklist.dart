@@ -9,10 +9,12 @@ class PrecautionChecklist extends StatelessWidget {
     super.key,
     required this.groups,
     required this.onChanged,
+    this.readOnly = false,
   });
 
   final List<PrecautionGroup> groups;
   final VoidCallback onChanged;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +22,9 @@ class PrecautionChecklist extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(
-          'Select a work permit type to load precautions.',
+          readOnly
+              ? 'No work precautions on this permit.'
+              : 'No work precautions loaded. Go back to Step 1 and select a Work Permit type.',
           style: TextStyle(color: Colors.grey.shade700),
         ),
       );
@@ -36,7 +40,9 @@ class PrecautionChecklist extends StatelessWidget {
               label: WorkPermitConstants.romanNumeral(ji),
               text: groups[gi].items[ji].precautionName,
               value: groups[gi].items[ji].status,
+              readOnly: readOnly,
               onChanged: (status) {
+                if (readOnly) return;
                 groups[gi].items[ji].status = status;
                 onChanged();
               },
@@ -89,12 +95,14 @@ class _PrecautionRow extends StatelessWidget {
     required this.text,
     required this.value,
     required this.onChanged,
+    required this.readOnly,
   });
 
   final String label;
   final String text;
   final int value;
   final ValueChanged<int> onChanged;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -128,18 +136,21 @@ class _PrecautionRow extends StatelessWidget {
                 label: 'Yes',
                 color: const Color(0xFF2E7D32),
                 selected: value == 1,
+                readOnly: readOnly,
                 onTap: () => onChanged(1),
               ),
               _Choice(
                 label: 'No',
                 color: AppColors.danger,
                 selected: value == 2,
+                readOnly: readOnly,
                 onTap: () => onChanged(2),
               ),
               _Choice(
                 label: 'N/A',
                 color: AppColors.brandBlack,
                 selected: value == 0,
+                readOnly: readOnly,
                 onTap: () => onChanged(0),
               ),
             ],
@@ -156,42 +167,48 @@ class _Choice extends StatelessWidget {
     required this.color,
     required this.selected,
     required this.onTap,
+    required this.readOnly,
   });
 
   final String label;
   final Color color;
   final bool selected;
   final VoidCallback onTap;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
+    final child = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: color, width: 2),
+              color: selected ? color : Colors.transparent,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (readOnly) return child;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
-          children: [
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: color, width: 2),
-                color: selected ? color : Colors.transparent,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: child,
     );
   }
 }

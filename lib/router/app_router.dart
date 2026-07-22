@@ -6,16 +6,19 @@ import 'package:insafehands/screens/checklist/checklist_screen.dart';
 import 'package:insafehands/screens/dashboard/dashboard_screen.dart';
 import 'package:insafehands/screens/home/home_shell.dart';
 import 'package:insafehands/screens/incident/incident_screen.dart';
+import 'package:insafehands/screens/inspection/create_inspection_screen.dart';
 import 'package:insafehands/screens/inspection/inspection_screen.dart';
 import 'package:insafehands/screens/module/create_module_screen.dart';
 import 'package:insafehands/screens/module/module_screen.dart';
 import 'package:insafehands/screens/module/module_view_screen.dart';
+import 'package:insafehands/screens/notifications/notification_detail_screen.dart';
 import 'package:insafehands/screens/notifications/notifications_screen.dart';
 import 'package:insafehands/screens/profile/profile_screen.dart';
 import 'package:insafehands/screens/reports/reports_screen.dart';
 import 'package:insafehands/screens/sign_in/sign_in_screen.dart';
 import 'package:insafehands/screens/splash/splash_screen.dart';
 import 'package:insafehands/screens/toolbox_talk/create_toolbox_talk_screen.dart';
+import 'package:insafehands/screens/work_permit/approve_work_permit_screen.dart';
 import 'package:insafehands/screens/work_permit/create_work_permit_screen.dart';
 
 GoRoute _moduleRoutes(ModuleKind kind) {
@@ -49,6 +52,22 @@ GoRoute _moduleRoutes(ModuleKind kind) {
           );
         },
       ),
+      if (kind == ModuleKind.workPermit)
+        GoRoute(
+          path: 'approve/:id',
+          pageBuilder: (context, state) {
+            final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+            final initialItem = state.extra is Map<String, dynamic>
+                ? state.extra as Map<String, dynamic>
+                : null;
+            return NoTransitionPage(
+              child: ApproveWorkPermitScreen(
+                recordId: id,
+                initialItem: initialItem,
+              ),
+            );
+          },
+        ),
       GoRoute(
         path: 'view/:id',
         pageBuilder: (context, state) {
@@ -130,9 +149,33 @@ GoRouter createAppRouter(AuthProvider auth) {
             routes: [
               GoRoute(
                 path: 'create',
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: CreateModuleScreen(kind: ModuleKind.nearMiss),
-                ),
+                pageBuilder: (context, state) {
+                  final initialItem = state.extra is Map<String, dynamic>
+                      ? state.extra as Map<String, dynamic>
+                      : null;
+                  return NoTransitionPage(
+                    child: CreateModuleScreen(
+                      kind: ModuleKind.nearMiss,
+                      initialItem: initialItem,
+                    ),
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'view/:id',
+                pageBuilder: (context, state) {
+                  final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+                  final initialItem = state.extra is Map<String, dynamic>
+                      ? state.extra as Map<String, dynamic>
+                      : null;
+                  return NoTransitionPage(
+                    child: ModuleViewScreen(
+                      kind: ModuleKind.nearMiss,
+                      recordId: id,
+                      initialItem: initialItem,
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -144,9 +187,30 @@ GoRouter createAppRouter(AuthProvider auth) {
             routes: [
               GoRoute(
                 path: 'create',
-                pageBuilder: (context, state) => const NoTransitionPage(
-                  child: CreateModuleScreen(kind: ModuleKind.inspection),
-                ),
+                pageBuilder: (context, state) {
+                  final initialItem = state.extra is Map<String, dynamic>
+                      ? state.extra as Map<String, dynamic>
+                      : null;
+                  return NoTransitionPage(
+                    child: CreateInspectionScreen(initialItem: initialItem),
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'view/:id',
+                pageBuilder: (context, state) {
+                  final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+                  final initialItem = state.extra is Map<String, dynamic>
+                      ? state.extra as Map<String, dynamic>
+                      : null;
+                  return NoTransitionPage(
+                    child: ModuleViewScreen(
+                      kind: ModuleKind.inspection,
+                      recordId: id,
+                      initialItem: initialItem,
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -167,6 +231,19 @@ GoRouter createAppRouter(AuthProvider auth) {
             pageBuilder: (context, state) => const NoTransitionPage(
               child: NotificationsScreen(),
             ),
+            routes: [
+              GoRoute(
+                path: 'detail',
+                pageBuilder: (context, state) {
+                  final item = state.extra is Map<String, dynamic>
+                      ? state.extra as Map<String, dynamic>
+                      : <String, dynamic>{};
+                  return NoTransitionPage(
+                    child: NotificationDetailScreen(item: item),
+                  );
+                },
+              ),
+            ],
           ),
           GoRoute(
             path: '/home/reports',

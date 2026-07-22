@@ -46,4 +46,16 @@ void main() {
     expect(tab0.first.count, 1);
     expect(tab1.first.count, 4);
   });
+
+  test('dashboard labels map to list routes', () {
+    expect(dashboardListRouteForLabel('Work Permit'),
+        '/home/checklist?module=ptw');
+    expect(dashboardListRouteForLabel('ToolboxTalk'),
+        '/home/checklist?module=tbt');
+    expect(dashboardListRouteForLabel('Safety Improvement Slip'),
+        '/home/checklist?module=sis');
+    expect(dashboardListRouteForLabel('NearMiss'), '/home/incident');
+    expect(dashboardListRouteForLabel('Inspection'), '/home/inspections');
+    expect(dashboardListRouteForLabel('Unknown Module'), isNull);
+  });
 }

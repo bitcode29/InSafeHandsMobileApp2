@@ -94,23 +94,43 @@ class NotificationText {
   static String previewOf(Map<String, dynamic> item, {int maxLength = 90}) {
     final normalized = normalize(item);
 
-    // 1) Prefer plain smsText (same as MobileWeb list).
     final sms = _asCleanText(normalized['smsText']);
     if (sms != null) return _truncate(sms, maxLength);
 
-    // 2) Prefer plain message.
     final message = _asCleanText(normalized['message']);
     if (message != null) return _truncate(message, maxLength);
 
-    // 3) Try extracting readable text from HTML body.
     final body = normalized['templateBody']?.toString() ?? '';
     if (body.isNotEmpty) {
       final extracted = _extractReadableText(body);
       if (extracted != null) return _truncate(extracted, maxLength);
     }
 
-    // 4) Safe fallback — never show markup.
     return 'New ${moduleNameOf(normalized)} notification';
+  }
+
+  /// Full plain-text message for the detail screen.
+  static String detailTextOf(Map<String, dynamic> item) {
+    final normalized = normalize(item);
+
+    final sms = _asCleanText(normalized['smsText']);
+    if (sms != null && sms.isNotEmpty) return sms;
+
+    final message = _asCleanText(normalized['message']);
+    if (message != null && message.isNotEmpty) return message;
+
+    final body = normalized['templateBody']?.toString() ?? '';
+    if (body.isNotEmpty) {
+      final extracted = _extractReadableText(body);
+      if (extracted != null && extracted.isNotEmpty) return extracted;
+    }
+
+    return 'No content available';
+  }
+
+  /// Prefer raw smsText for detail header card (even if long).
+  static String? smsTextOf(Map<String, dynamic> item) {
+    return _asCleanText(normalize(item)['smsText']);
   }
 
   static String? _asCleanText(dynamic value) {

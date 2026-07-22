@@ -21,14 +21,7 @@ class _ChecklistScreenState extends State<ChecklistScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
-  static const _checklistModules = [
-    ModuleKind.suggestion,
-    ModuleKind.toolboxTalk,
-    ModuleKind.workPermit,
-    ModuleKind.walkAndTalk,
-    ModuleKind.fieldService,
-    ModuleKind.safetyImprovement,
-  ];
+  static const _checklistModules = checklistHistoryModules;
 
   @override
   void initState() {
@@ -81,6 +74,7 @@ class _ChecklistScreenState extends State<ChecklistScreen>
                 SubmissionHistoryView(
                   key: ValueKey(widget.initialModule ?? ModuleKind.suggestion),
                   modules: _checklistModules,
+                  stripModules: dashboardModuleStrip,
                   initialModule:
                       widget.initialModule ?? ModuleKind.suggestion,
                 ),

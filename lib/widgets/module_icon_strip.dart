@@ -121,10 +121,8 @@ class _ModuleIconItem extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.iconLabelStyle(
-                color: AppColors.brandBlack,
+                color: AppColors.brandBlue,
                 selected: selected,
-              ).copyWith(
-                decorationColor: AppColors.brandBlack,
               ),
             ),
           ],

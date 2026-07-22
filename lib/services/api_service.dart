@@ -296,6 +296,30 @@ class ApiService {
     return _listResponse(response);
   }
 
+  Future<ApiResponse<List<Map<String, dynamic>>>> getHazards() async {
+    final response = await _client.get(
+      _uri(AppConfig.riskLevelHazardsUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
+  Future<ApiResponse<List<Map<String, dynamic>>>> getHazardsTypeInspection() async {
+    final response = await _client.get(
+      _uri(AppConfig.riskLevelHazardsTypeUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
+  Future<ApiResponse<List<Map<String, dynamic>>>> getRiskLevels() async {
+    final response = await _client.get(
+      _uri(AppConfig.riskLevelUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
   Future<ApiResponse<List<Map<String, dynamic>>>> getUsersByRole(
     int roleId,
   ) async {
@@ -325,6 +349,19 @@ class ApiService {
   }) async {
     final response = await _client.put(
       _uri('$apiBase${AppConfig.updatePath}'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode(payload),
+    );
+
+    return _mutationResponse(response);
+  }
+
+  /// Work Permit approve / reject — mirrors MobileWeb `ChangeWokPermit`.
+  Future<ApiResponse<dynamic>> changeWorkPermitStatus({
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _uri('${AppConfig.permitUrl}${AppConfig.changeStatusPath}'),
       headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
       body: jsonEncode(payload),
     );
@@ -391,6 +428,28 @@ class ApiService {
       headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
     );
     return _listResponse(response);
+  }
+
+  /// Mark notification read — MobileWeb PUT `Notification/Update`.
+  Future<ApiResponse<dynamic>> updateNotification(
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _client.put(
+      _uri('${AppConfig.notificationUrl}${AppConfig.updatePath}'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode(payload),
+    );
+    return _mutationResponse(response);
+  }
+
+  /// Bulk delete — MobileWeb POST `Notification/DeleteByIds`.
+  Future<ApiResponse<dynamic>> deleteNotifications(List<int> requestIds) async {
+    final response = await _client.post(
+      _uri(AppConfig.notificationDeleteByIdsUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode({'RequestIds': requestIds}),
+    );
+    return _mutationResponse(response);
   }
 
   /// Module submission history by user.

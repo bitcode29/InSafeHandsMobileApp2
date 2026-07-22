@@ -70,7 +70,7 @@ class ToolboxTalkFormState {
         }
       case 3:
         if (issuedSignature.trim().isEmpty || issuedSignature == 'abcd') {
-          return 'Initial signature is required';
+          return 'Initials are required';
         }
     }
     return null;

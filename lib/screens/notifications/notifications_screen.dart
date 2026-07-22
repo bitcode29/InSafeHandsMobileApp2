@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_layout.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/providers/notification_provider.dart';
 import 'package:insafehands/utils/notification_text.dart';
+import 'package:insafehands/utils/project_users.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -17,6 +19,8 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   String _filter = 'All';
+  bool _selectionMode = false;
+  final Set<int> _selectedIds = {};
   final _dateFormat = DateFormat('MM/dd/yy hh:mm a');
 
   @override
@@ -52,6 +56,112 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return _dateFormat.format(parsed);
   }
 
+  void _enterSelection([int? id]) {
+    setState(() {
+      _selectionMode = true;
+      if (id != null && id > 0) _selectedIds.add(id);
+    });
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelected(int id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  Future<void> _confirmDelete(List<int> ids) async {
+    if (ids.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete notification'),
+        content: Text(
+          ids.length == 1
+              ? 'This notification will be permanently deleted.'
+              : '${ids.length} notifications will be permanently deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final error =
+        await context.read<NotificationProvider>().deleteByIds(ids);
+    if (!mounted) return;
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error), backgroundColor: AppColors.danger),
+      );
+      return;
+    }
+
+    _exitSelection();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ids.length == 1
+              ? 'Notification deleted'
+              : '${ids.length} notifications deleted',
+        ),
+        backgroundColor: AppColors.brandBlue,
+      ),
+    );
+  }
+
+  void _openDetail(Map<String, dynamic> item) {
+    context.push('/home/notifications/detail', extra: item);
+  }
+
+  Widget _menuRow({
+    required String label,
+    required bool selected,
+    IconData? icon,
+    Color? iconColor,
+  }) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 24,
+          child: icon != null
+              ? Icon(icon, size: 18, color: iconColor ?? AppColors.brandBlue)
+              : selected
+                  ? const Icon(Icons.check, size: 18, color: AppColors.brandBlue)
+                  : null,
+        ),
+        const SizedBox(width: 10),
+        Text(
+          label,
+          style: TextStyle(
+            color: iconColor ?? AppColors.brandBlack,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final notifications = context.watch<NotificationProvider>();
@@ -72,41 +182,97 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
             child: Row(
               children: [
-                const Spacer(),
-                PopupMenuButton<String>(
-                  initialValue: _filter,
-                  onSelected: (value) => setState(() => _filter = value),
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'All', child: Text('All')),
-                    PopupMenuItem(value: 'Unread', child: Text('Unread')),
-                    PopupMenuItem(value: 'Read', child: Text('Read')),
-                  ],
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
+                if (_selectionMode) ...[
+                  TextButton(
+                    onPressed: _exitSelection,
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${_selectedIds.length} selected',
+                    style: AppTypography.labelStyle(
                       color: AppColors.brandBlue,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        Text(
-                          _filter,
-                          style: AppTypography.labelStyle(
-                            color: Colors.white,
-                            weight: FontWeight.w700,
-                          ),
-                        ),
-                        const Icon(
-                          Icons.arrow_drop_down,
-                          color: Colors.white,
-                        ),
-                      ],
+                      weight: FontWeight.w700,
                     ),
                   ),
-                ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Delete selected',
+                    onPressed: _selectedIds.isEmpty
+                        ? null
+                        : () => _confirmDelete(_selectedIds.toList()),
+                    icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                  ),
+                ] else ...[
+                  const Spacer(),
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'Delete') {
+                        _enterSelection();
+                        return;
+                      }
+                      setState(() => _filter = value);
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'All',
+                        child: _menuRow(
+                          label: 'All',
+                          selected: _filter == 'All',
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'Unread',
+                        child: _menuRow(
+                          label: 'Unread',
+                          selected: _filter == 'Unread',
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'Read',
+                        child: _menuRow(
+                          label: 'Read',
+                          selected: _filter == 'Read',
+                        ),
+                      ),
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'Delete',
+                        child: _menuRow(
+                          label: 'Delete',
+                          selected: false,
+                          icon: Icons.delete_outline,
+                          iconColor: AppColors.danger,
+                        ),
+                      ),
+                    ],
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.brandBlue,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            _filter,
+                            style: AppTypography.labelStyle(
+                              color: Colors.white,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          const Icon(
+                            Icons.arrow_drop_down,
+                            color: Colors.white,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -154,92 +320,175 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               itemCount: items.length,
                               itemBuilder: (context, index) {
                                 final item = items[index];
+                                final id = ProjectUsers.asInt(item['id']);
                                 final unread = _isUnread(item);
                                 final title = NotificationText.titleOf(item);
                                 final preview =
                                     NotificationText.previewOf(item);
                                 final icon = NotificationText.iconOf(item);
+                                final selected = _selectedIds.contains(id);
 
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 10),
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: unread
-                                        ? Colors.white
-                                        : const Color(0xFFF3F3F3),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: AppColors.brandBlue
-                                          .withValues(alpha: 0.08),
+                                return Dismissible(
+                                  key: ValueKey('notification_$id'),
+                                  direction: _selectionMode
+                                      ? DismissDirection.none
+                                      : DismissDirection.endToStart,
+                                  confirmDismiss: (_) async {
+                                    await _confirmDelete([id]);
+                                    return false;
+                                  },
+                                  background: Container(
+                                    alignment: Alignment.centerRight,
+                                    margin: const EdgeInsets.only(bottom: 10),
+                                    padding: const EdgeInsets.only(right: 20),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.danger,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: const Icon(
+                                      Icons.delete_outline,
+                                      color: Colors.white,
                                     ),
                                   ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Container(
-                                        width: 42,
-                                        height: 42,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.softYellow,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                        ),
-                                        child: Icon(
-                                          icon,
-                                          color: AppColors.brandBlack,
+                                  child: InkWell(
+                                    onTap: () {
+                                      if (_selectionMode) {
+                                        if (id > 0) _toggleSelected(id);
+                                        return;
+                                      }
+                                      _openDetail(item);
+                                    },
+                                    onLongPress: () {
+                                      if (id > 0) _enterSelection(id);
+                                    },
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 10),
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: unread
+                                            ? Colors.white
+                                            : const Color(0xFFF3F3F3),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: selected
+                                              ? AppColors.brandBlue
+                                              : AppColors.brandBlue
+                                                  .withValues(alpha: 0.08),
+                                          width: selected ? 1.5 : 1,
                                         ),
                                       ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              title,
-                                              style: AppTypography.labelStyle(
-                                                color: AppColors.brandBlack,
-                                                weight: FontWeight.w800,
-                                              ).copyWith(
-                                                fontSize:
-                                                    AppTypography.bodySmall,
-                                              ),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (_selectionMode) ...[
+                                            Checkbox(
+                                              value: selected,
+                                              onChanged: id <= 0
+                                                  ? null
+                                                  : (_) => _toggleSelected(id),
                                             ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              preview,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTypography.bodyStyle(
-                                                color: AppColors.brandBlack
-                                                    .withValues(alpha: 0.8),
-                                                weight: unread
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w500,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              _date(item),
-                                              style: AppTypography.captionStyle(
-                                                color: Colors.grey.shade600,
-                                              ),
-                                            ),
+                                            const SizedBox(width: 4),
                                           ],
-                                        ),
-                                      ),
-                                      if (unread)
-                                        Container(
-                                          width: 10,
-                                          height: 10,
-                                          margin: const EdgeInsets.only(top: 4),
-                                          decoration: const BoxDecoration(
-                                            color: Colors.red,
-                                            shape: BoxShape.circle,
+                                          Container(
+                                            width: 42,
+                                            height: 42,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.softYellow,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Icon(
+                                              icon,
+                                              color: AppColors.brandBlack,
+                                            ),
                                           ),
-                                        ),
-                                    ],
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  title,
+                                                  style:
+                                                      AppTypography.labelStyle(
+                                                    color:
+                                                        AppColors.brandBlack,
+                                                    weight: FontWeight.w800,
+                                                  ).copyWith(
+                                                    fontSize: AppTypography
+                                                        .bodySmall,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  preview,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style:
+                                                      AppTypography.bodyStyle(
+                                                    color: AppColors.brandBlack
+                                                        .withValues(
+                                                            alpha: 0.8),
+                                                    weight: unread
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w500,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  _date(item),
+                                                  style: AppTypography
+                                                      .captionStyle(
+                                                    color:
+                                                        Colors.grey.shade600,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          if (!_selectionMode)
+                                            IconButton(
+                                              tooltip: 'Delete',
+                                              onPressed: id <= 0
+                                                  ? null
+                                                  : () => _confirmDelete([id]),
+                                              icon: Icon(
+                                                Icons.delete_outline,
+                                                color: Colors.grey.shade700,
+                                              ),
+                                            )
+                                          else if (unread)
+                                            Container(
+                                              width: 10,
+                                              height: 10,
+                                              margin: const EdgeInsets.only(
+                                                top: 4,
+                                              ),
+                                              decoration: const BoxDecoration(
+                                                color: Colors.red,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                          if (!_selectionMode && unread)
+                                            Container(
+                                              width: 10,
+                                              height: 10,
+                                              margin: const EdgeInsets.only(
+                                                top: 8,
+                                                left: 2,
+                                              ),
+                                              decoration: const BoxDecoration(
+                                                color: Colors.red,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 );
                               },

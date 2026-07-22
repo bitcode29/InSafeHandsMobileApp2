@@ -1,17 +1,17 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/models/module_form_state.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/form_date_time.dart';
+import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/widgets/module_extended_fields.dart';
+import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
 import 'package:insafehands/widgets/work_permit_stepper.dart';
 import 'package:provider/provider.dart';
@@ -195,13 +195,16 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
   }
 
   Future<void> _pickSuggestionImage() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    setState(() {
-      _extendedForm.issuedImage = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-    });
+    try {
+      final dataUrl = await pickCompressedImageDataUrl();
+      if (dataUrl == null) return;
+      setState(() => _extendedForm.issuedImage = dataUrl);
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
+      );
+    }
   }
 
   bool _validateSuggestionDateTime() {
@@ -241,7 +244,7 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
     }
     if (_extendedForm.issuedSignature.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Initial signature is required')),
+        const SnackBar(content: Text('Initials are required')),
       );
       return false;
     }
@@ -265,6 +268,17 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
     context.go(widget.kind.postSaveRoute);
   }
 
+  String _formatSaveError(String? message) {
+    final text = message?.trim();
+    if (text == null || text.isEmpty) {
+      return 'Unable to save. Please try again.';
+    }
+    if (text.toLowerCase().contains('something went wrong')) {
+      return 'Upload failed. Please use a smaller photo or retake the attachment.';
+    }
+    return text;
+  }
+
   Future<void> _submit({required bool isDraft}) async {
     if (!_formKey.currentState!.validate()) return;
     if (_projectId == null || _projectId == 0) {
@@ -283,6 +297,26 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
         return;
       }
       if (!isDraft && !_validateSuggestionStep2()) return;
+      if (!isDraft) {
+        if (isUploadDataUrlTooLarge(_extendedForm.issuedImage)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(uploadTooLargeMessage('Attachment')),
+              backgroundColor: AppColors.danger,
+            ),
+          );
+          return;
+        }
+        if (isUploadDataUrlTooLarge(_extendedForm.issuedSignature)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(uploadTooLargeMessage('Initials')),
+              backgroundColor: AppColors.danger,
+            ),
+          );
+          return;
+        }
+      }
     }
 
     if (widget.kind.usesExtendedCreateForm && !isDraft && !_isSuggestionWizard) {
@@ -379,13 +413,22 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
         );
         context.go(widget.kind.postSaveRoute);
       } else {
+        final message = _formatSaveError(result.message);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result.message ?? 'Unable to save. Please try again.'),
+            content: Text(message),
             backgroundColor: AppColors.danger,
           ),
         );
       }
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -442,40 +485,9 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
       color: AppColors.cream,
       child: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(8, 8, 16, 12),
-            decoration: BoxDecoration(
-              color: AppColors.brandYellow,
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.brandBlue.withValues(alpha: 0.08),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: _isSuggestionWizard ? _goSuggestionBack : _exitCreateForm,
-                  icon: const Icon(
-                    Icons.arrow_back_rounded,
-                    color: AppColors.brandBlue,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    _isEditMode ? 'Edit ${kind.title}' : 'Create ${kind.title}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                      color: AppColors.brandBlue,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          PageSubHeader(
+            title: _isEditMode ? 'Edit ${kind.title}' : 'Create ${kind.title}',
+            onBack: _isSuggestionWizard ? _goSuggestionBack : _exitCreateForm,
           ),
           Expanded(
             child: loading
@@ -593,33 +605,35 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 16),
-                              const Text(
-                                'Location *',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.brandBlue,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              TextFormField(
-                                controller: _locationController,
-                                decoration: InputDecoration(
-                                  hintText: 'Enter location',
-                                  filled: true,
-                                  fillColor: AppColors.inputFill,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide.none,
+                              if (!_isSuggestionWizard) ...[
+                                const SizedBox(height: 16),
+                                const Text(
+                                  'Location *',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.brandBlue,
                                   ),
                                 ),
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Location is required';
-                                  }
-                                  return null;
-                                },
-                              ),
+                                const SizedBox(height: 8),
+                                TextFormField(
+                                  controller: _locationController,
+                                  decoration: InputDecoration(
+                                    hintText: 'Enter location',
+                                    filled: true,
+                                    fillColor: AppColors.inputFill,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                  ),
+                                  validator: (value) {
+                                    if (value == null || value.trim().isEmpty) {
+                                      return 'Location is required';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ],
                               const SizedBox(height: 16),
                               Text(
                                 '${kind.primaryFieldLabel} *',

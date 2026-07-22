@@ -59,12 +59,13 @@ class _IncidentScreenState extends State<IncidentScreen>
               children: [
                 SubmissionHistoryView(
                   modules: _modules,
+                  stripModules: dashboardModuleStrip,
                   initialModule: ModuleKind.nearMiss,
                   showCreateButton: true,
                   onCreate: () =>
                       context.go(ModuleKind.nearMiss.createRoute),
                 ),
-                _IncidentCreateTab(),
+                const _IncidentCreateTab(),
               ],
             ),
           ),
@@ -75,39 +76,121 @@ class _IncidentScreenState extends State<IncidentScreen>
 }
 
 class _IncidentCreateTab extends StatelessWidget {
+  const _IncidentCreateTab();
+
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: InkWell(
-        onTap: () => context.go(ModuleKind.nearMiss.createRoute),
-        borderRadius: BorderRadius.circular(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const SizedBox(
-              width: 72,
-              height: 72,
-              child: DecoratedBox(
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFFFFF8E8),
+            Color(0xFFFFF1C2),
+            Color(0xFFFFF8E8),
+          ],
+        ),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+          child: Column(
+            children: [
+              const Spacer(flex: 2),
+              Container(
+                width: 88,
+                height: 88,
                 decoration: BoxDecoration(
-                  color: AppColors.brandYellow,
+                  color: Colors.white,
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.brandYellow,
+                    width: 3,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.brandBlue.withValues(alpha: 0.1),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
-                child: Icon(
-                  Icons.car_crash_outlined,
-                  size: 34,
-                  color: AppColors.brandBlack,
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 40,
+                  color: AppColors.brandBlue,
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Near Miss',
-              style: AppTypography.iconLabelStyle(
-                color: AppColors.brandYellow,
-                selected: true,
-              ).copyWith(decorationColor: AppColors.brandYellow),
-            ),
-          ],
+              const SizedBox(height: 20),
+              Text(
+                'Near Miss',
+                textAlign: TextAlign.center,
+                style: AppTypography.pageTitleStyle(color: AppColors.brandBlue),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Start a new near-miss report to capture location, description, and action taken.',
+                textAlign: TextAlign.center,
+                style: AppTypography.bodyStyle(color: Colors.grey.shade700)
+                    .copyWith(height: 1.4),
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                child: Material(
+                  color: AppColors.brandYellow,
+                  borderRadius: BorderRadius.circular(14),
+                  elevation: 2,
+                  shadowColor: AppColors.brandBlue.withValues(alpha: 0.2),
+                  child: InkWell(
+                    onTap: () => context.go(ModuleKind.nearMiss.createRoute),
+                    borderRadius: BorderRadius.circular(14),
+                    splashColor: AppColors.brandYellowHover,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 16,
+                        horizontal: 20,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.55),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.add_rounded,
+                              color: AppColors.brandBlack,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            'New Near Miss',
+                            style: AppTypography.buttonStyle(
+                              color: AppColors.brandBlack,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            color: AppColors.brandBlack,
+                            size: 22,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const Spacer(flex: 3),
+            ],
+          ),
         ),
       ),
     );
