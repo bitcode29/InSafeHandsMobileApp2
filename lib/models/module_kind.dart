@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/models/checklist_constants.dart';
-import 'package:insafehands/models/work_permit_constants.dart';
 import 'package:insafehands/utils/work_permit_history.dart';
 
 /// Checklist / incident / inspection modules that support Create New.
@@ -419,7 +418,13 @@ extension ModuleKindX on ModuleKind {
         ModuleKind.workPermit => item['description']?.toString() ?? '',
         ModuleKind.fieldService => item['description']?.toString() ?? '',
         ModuleKind.safetyImprovement => item['description']?.toString() ?? '',
-        ModuleKind.nearMiss => item['description']?.toString() ?? '',
+        ModuleKind.nearMiss => () {
+          for (final key in ['description', 'issue', 'concern']) {
+            final text = item[key]?.toString().trim() ?? '';
+            if (text.isNotEmpty) return text;
+          }
+          return '';
+        }(),
         ModuleKind.inspection => item['observation']?.toString() ?? '',
       };
 
@@ -430,7 +435,13 @@ extension ModuleKindX on ModuleKind {
         ModuleKind.workPermit => item['company']?.toString() ?? '',
         ModuleKind.fieldService => item['remarks']?.toString() ?? '',
         ModuleKind.safetyImprovement => item['improvement']?.toString() ?? '',
-        ModuleKind.nearMiss => item['action']?.toString() ?? '',
+        ModuleKind.nearMiss => () {
+          for (final key in ['action', 'improvement']) {
+            final text = item[key]?.toString().trim() ?? '';
+            if (text.isNotEmpty) return text;
+          }
+          return '';
+        }(),
         ModuleKind.inspection => item['action']?.toString() ?? '',
       };
 
@@ -531,8 +542,26 @@ extension ModuleKindX on ModuleKind {
       ModuleKind.nearMiss => [
         MapEntry('Status', read('status')),
         MapEntry('Time', read('time')),
-        MapEntry('Description', read('description')),
-        MapEntry('Action', read('action')),
+        MapEntry(
+          'Description',
+          () {
+            for (final key in ['description', 'issue', 'concern']) {
+              final value = read(key);
+              if (value != '-') return value;
+            }
+            return '-';
+          }(),
+        ),
+        MapEntry(
+          'Action',
+          () {
+            for (final key in ['action', 'improvement']) {
+              final value = read(key);
+              if (value != '-') return value;
+            }
+            return '-';
+          }(),
+        ),
       ],
       _ => [
         MapEntry(primaryFieldLabel, primaryValueFromItem(item)),

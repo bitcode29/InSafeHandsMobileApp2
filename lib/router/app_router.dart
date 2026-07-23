@@ -9,6 +9,7 @@ import 'package:insafehands/screens/incident/incident_screen.dart';
 import 'package:insafehands/screens/inspection/create_inspection_screen.dart';
 import 'package:insafehands/screens/inspection/inspection_screen.dart';
 import 'package:insafehands/screens/module/create_module_screen.dart';
+import 'package:insafehands/screens/near_miss/create_near_miss_screen.dart';
 import 'package:insafehands/screens/module/module_screen.dart';
 import 'package:insafehands/screens/module/module_view_screen.dart';
 import 'package:insafehands/screens/notifications/notification_detail_screen.dart';
@@ -18,6 +19,7 @@ import 'package:insafehands/screens/reports/reports_screen.dart';
 import 'package:insafehands/screens/sign_in/sign_in_screen.dart';
 import 'package:insafehands/screens/splash/splash_screen.dart';
 import 'package:insafehands/screens/toolbox_talk/create_toolbox_talk_screen.dart';
+import 'package:insafehands/screens/walk_and_talk/create_walk_and_talk_screen.dart';
 import 'package:insafehands/screens/work_permit/approve_work_permit_screen.dart';
 import 'package:insafehands/screens/work_permit/create_work_permit_screen.dart';
 
@@ -42,6 +44,11 @@ GoRoute _moduleRoutes(ModuleKind kind) {
           if (kind == ModuleKind.toolboxTalk) {
             return NoTransitionPage(
               child: CreateToolboxTalkScreen(initialItem: initialItem),
+            );
+          }
+          if (kind == ModuleKind.walkAndTalk) {
+            return NoTransitionPage(
+              child: CreateWalkAndTalkScreen(initialItem: initialItem),
             );
           }
           return NoTransitionPage(
@@ -154,10 +161,7 @@ GoRouter createAppRouter(AuthProvider auth) {
                       ? state.extra as Map<String, dynamic>
                       : null;
                   return NoTransitionPage(
-                    child: CreateModuleScreen(
-                      kind: ModuleKind.nearMiss,
-                      initialItem: initialItem,
-                    ),
+                    child: CreateNearMissScreen(initialItem: initialItem),
                   );
                 },
               ),

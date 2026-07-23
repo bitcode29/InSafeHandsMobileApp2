@@ -80,12 +80,32 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
   }
 
-  Future<void> _confirmDelete(List<int> ids) async {
+  List<int> _visibleIds(List<Map<String, dynamic>> items) {
+    return items
+        .map((e) => ProjectUsers.asInt(e['id']))
+        .where((id) => id > 0)
+        .toList();
+  }
+
+  void _selectAllVisible(List<Map<String, dynamic>> items) {
+    setState(() {
+      _selectionMode = true;
+      _selectedIds
+        ..clear()
+        ..addAll(_visibleIds(items));
+    });
+  }
+
+  void _deselectAll() {
+    setState(_selectedIds.clear);
+  }
+
+  Future<void> _confirmDelete(List<int> ids, {String? title}) async {
     if (ids.isEmpty) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete notification'),
+        title: Text(title ?? 'Are you sure?'),
         content: Text(
           ids.length == 1
               ? 'This notification will be permanently deleted.'
@@ -99,7 +119,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Delete'),
+            child: const Text('Yes, delete'),
           ),
         ],
       ),
@@ -128,6 +148,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         backgroundColor: AppColors.brandBlue,
       ),
     );
+  }
+
+  Future<void> _deleteAllVisible(List<Map<String, dynamic>> items) async {
+    final ids = _visibleIds(items);
+    if (ids.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No notifications to delete')),
+      );
+      return;
+    }
+    await _confirmDelete(ids, title: 'Delete all notifications?');
   }
 
   void _openDetail(Map<String, dynamic> item) {
@@ -183,32 +214,66 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: Row(
               children: [
                 if (_selectionMode) ...[
-                  TextButton(
-                    onPressed: _exitSelection,
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${_selectedIds.length} selected',
-                    style: AppTypography.labelStyle(
-                      color: AppColors.brandBlue,
-                      weight: FontWeight.w700,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'Delete selected',
+                  FilledButton.icon(
                     onPressed: _selectedIds.isEmpty
                         ? null
                         : () => _confirmDelete(_selectedIds.toList()),
-                    icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.danger,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor:
+                          AppColors.danger.withValues(alpha: 0.4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(0, 36),
+                    ),
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: Text('(${_selectedIds.length})'),
                   ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Cancel selection',
+                    onPressed: _exitSelection,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.grey.shade600,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(36, 36),
+                    ),
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () {
+                      final ids = _visibleIds(items);
+                      final allSelected = ids.isNotEmpty &&
+                          ids.every(_selectedIds.contains);
+                      if (allSelected) {
+                        _deselectAll();
+                      } else {
+                        _selectAllVisible(items);
+                      }
+                    },
+                    child: Text(
+                      items.isNotEmpty &&
+                              _visibleIds(items)
+                                  .every(_selectedIds.contains)
+                          ? 'Deselect all'
+                          : 'Select all',
+                    ),
+                  ),
+                  const Spacer(),
                 ] else ...[
                   const Spacer(),
                   PopupMenuButton<String>(
                     onSelected: (value) {
                       if (value == 'Delete') {
                         _enterSelection();
+                        return;
+                      }
+                      if (value == 'DeleteAll') {
+                        _deleteAllVisible(items);
                         return;
                       }
                       setState(() => _filter = value);
@@ -241,7 +306,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         child: _menuRow(
                           label: 'Delete',
                           selected: false,
-                          icon: Icons.delete_outline,
+                          icon: Icons.checklist_outlined,
+                          iconColor: AppColors.brandBlue,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'DeleteAll',
+                        child: _menuRow(
+                          label: 'Delete All',
+                          selected: false,
+                          icon: Icons.delete_forever_outlined,
                           iconColor: AppColors.danger,
                         ),
                       ),

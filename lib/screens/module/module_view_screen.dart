@@ -358,6 +358,7 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
                 _firstMedia(
                   item,
                   const [
+                    'images',
                     'seImage',
                     'issuedImages',
                     'issuedImage',
@@ -365,6 +366,8 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
                     'userImage',
                     'approverdImage',
                     'approvedImage',
+                    'subContractorAttachment',
+                    'workerAttachment',
                   ],
                 ),
               ),

@@ -268,137 +268,201 @@ class HomeShell extends StatelessWidget {
         ],
       ),
       drawer: Drawer(
-        child: SafeArea(
-          child: Column(
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                decoration: const BoxDecoration(
-                  color: AppColors.brandYellow,
+        backgroundColor: AppColors.cream,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(
+                14,
+                MediaQuery.paddingOf(context).top + 10,
+                14,
+                12,
+              ),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppColors.brandYellow,
+                    Color(0xFFFFE87A),
+                  ],
                 ),
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.brandBlue, width: 2),
-                      ),
-                      child: CircleAvatar(
-                        radius: 34,
-                        backgroundColor: Colors.white,
-                        backgroundImage: user?.profilePic.isNotEmpty == true
-                            ? NetworkImage(user!.profilePic)
-                            : null,
-                        child: user?.profilePic.isNotEmpty == true
-                            ? null
-                            : Text(
-                                (user?.firstName.isNotEmpty == true
-                                        ? user!.firstName[0]
-                                        : 'U')
-                                    .toUpperCase(),
-                                style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.brandBlue,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.9),
+                          border: Border.all(
+                            color: AppColors.brandBlue.withValues(alpha: 0.28),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: CircleAvatar(
+                          radius: 22,
+                          backgroundColor: Colors.white,
+                          backgroundImage: user?.profilePic.isNotEmpty == true
+                              ? NetworkImage(user!.profilePic)
+                              : null,
+                          child: user?.profilePic.isNotEmpty == true
+                              ? null
+                              : Text(
+                                  (user?.firstName.isNotEmpty == true
+                                          ? user!.firstName[0]
+                                          : 'U')
+                                      .toUpperCase(),
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.brandBlue,
+                                  ),
                                 ),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      user?.fullName ?? 'User',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 17,
-                        color: AppColors.brandBlue,
-                      ),
-                    ),
-                    if (user?.designation.isNotEmpty == true)
-                      Text(
-                        user!.designation,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: AppColors.brandBlue.withValues(alpha: 0.8),
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    const SizedBox(height: 6),
-                    Text(
-                      AppConfig.versionLabel,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.brandBlue.withValues(alpha: 0.7),
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user?.fullName ?? 'User',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                color: AppColors.brandBlue,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                if (user?.designation.isNotEmpty == true)
+                                  user!.designation,
+                                AppConfig.versionLabel,
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.brandBlue.withValues(alpha: 0.75),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+            ),
+            Expanded(
+              child: Container(
+                color: Colors.white,
+                child: Column(
                   children: [
-                    ...sideMenuItems.map(
-                      (item) => _DrawerTile(
-                        icon: item.icon,
-                        label: item.name,
-                        selected: location.startsWith(item.route),
-                        onTap: () {
-                          Navigator.pop(context);
-                          context.go(item.route);
-                        },
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                        children: [
+                          const _DrawerSectionLabel('Modules'),
+                          ...sideMenuItems.map(
+                            (item) => _DrawerTile(
+                              icon: item.icon,
+                              label: item.name,
+                              selected: location.startsWith(item.route),
+                              onTap: () {
+                                Navigator.pop(context);
+                                context.go(item.route);
+                              },
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
+                            child: Divider(
+                              height: 12,
+                              color: AppColors.brandBlue.withValues(alpha: 0.1),
+                            ),
+                          ),
+                          const _DrawerSectionLabel('Account'),
+                          _DrawerTile(
+                            icon: Icons.folder_zip_outlined,
+                            label: 'Reports',
+                            selected: location.startsWith('/home/reports'),
+                            onTap: () {
+                              Navigator.pop(context);
+                              context.go('/home/reports');
+                            },
+                          ),
+                          _DrawerTile(
+                            icon: Icons.person_outline_rounded,
+                            label: 'Profile',
+                            selected: location.startsWith('/home/profile'),
+                            onTap: () {
+                              Navigator.pop(context);
+                              context.go('/home/profile');
+                            },
+                          ),
+                          _DrawerTile(
+                            icon: Icons.notifications_none_rounded,
+                            label: 'Notification',
+                            selected:
+                                location.startsWith('/home/notifications'),
+                            badgeCount: unreadCount,
+                            onTap: () {
+                              Navigator.pop(context);
+                              context.go('/home/notifications');
+                            },
+                          ),
+                        ],
                       ),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                      child: Divider(height: 1),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.folder_zip_outlined,
-                      label: 'Reports',
-                      selected: location.startsWith('/home/reports'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/home/reports');
-                      },
-                    ),
-                    _DrawerTile(
-                      icon: Icons.person_outline_rounded,
-                      label: 'Profile',
-                      selected: location.startsWith('/home/profile'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/home/profile');
-                      },
-                    ),
-                    _DrawerTile(
-                      icon: Icons.notifications_none_rounded,
-                      label: 'Notification',
-                      selected: location.startsWith('/home/notifications'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/home/notifications');
-                      },
-                    ),
-                    _DrawerTile(
-                      icon: Icons.logout_rounded,
-                      label: 'Logout',
-                      selected: false,
-                      accent: AppColors.linkBlue,
-                      onTap: () {
-                        Navigator.pop(context);
-                        _confirmLogout(context);
-                      },
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 42,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(context);
+                              _confirmLogout(context);
+                            },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.brandBlue,
+                              side: BorderSide(
+                                color: AppColors.brandBlue.withValues(alpha: 0.35),
+                                width: 1.4,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                            ),
+                            icon: const Icon(Icons.logout_rounded, size: 18),
+                            label: const Text(
+                              'Logout',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
       body: child,
@@ -455,43 +519,124 @@ class HomeShell extends StatelessWidget {
   }
 }
 
+class _DrawerSectionLabel extends StatelessWidget {
+  const _DrawerSectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 2),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 10.5,
+          letterSpacing: 0.7,
+          fontWeight: FontWeight.w800,
+          color: AppColors.brandBlue.withValues(alpha: 0.45),
+        ),
+      ),
+    );
+  }
+}
+
 class _DrawerTile extends StatelessWidget {
   const _DrawerTile({
     required this.icon,
     required this.label,
     required this.selected,
     required this.onTap,
-    this.accent,
+    this.badgeCount = 0,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final Color? accent;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
-    final color = accent ?? AppColors.brandBlue;
+    const color = AppColors.brandBlue;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      child: ListTile(
-        leading: Icon(icon, color: color, size: 22),
-        title: Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            fontSize: 14,
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Material(
+        color: selected
+            ? AppColors.brandYellow.withValues(alpha: 0.55)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: selected
+                    ? AppColors.brandBlue.withValues(alpha: 0.12)
+                    : Colors.transparent,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? Colors.white.withValues(alpha: 0.9)
+                        : AppColors.softYellow.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, color: color, size: 17),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: color,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      fontSize: 13.5,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+                if (badgeCount > 0)
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.danger,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Text(
+                      badgeCount > 99 ? '99+' : '$badgeCount',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  )
+                else if (selected)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: color.withValues(alpha: 0.55),
+                  ),
+              ],
+            ),
           ),
         ),
-        selected: selected,
-        selectedTileColor: AppColors.brandYellow.withValues(alpha: 0.45),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        onTap: onTap,
-        dense: true,
-        visualDensity: VisualDensity.compact,
       ),
     );
   }

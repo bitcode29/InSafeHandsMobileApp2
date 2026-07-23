@@ -296,6 +296,14 @@ class ApiService {
     return _listResponse(response);
   }
 
+  Future<ApiResponse<List<Map<String, dynamic>>>> getObservationAreas() async {
+    final response = await _client.get(
+      _uri(AppConfig.observationAreaUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
   Future<ApiResponse<List<Map<String, dynamic>>>> getHazards() async {
     final response = await _client.get(
       _uri(AppConfig.riskLevelHazardsUrl),
