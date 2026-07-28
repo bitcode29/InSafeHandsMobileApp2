@@ -9,6 +9,8 @@ import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/widgets/app_select_field.dart';
+import 'package:insafehands/widgets/app_snack.dart';
+import 'package:insafehands/widgets/attachment_preview.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
 import 'package:insafehands/widgets/work_permit_stepper.dart';
@@ -43,6 +45,10 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
   List<Map<String, dynamic>> _inspectionTypes = [];
   List<Map<String, dynamic>> _riskLevels = [];
   List<Map<String, dynamic>> _subcontractors = [];
+  /// Project-scoped Site Engineers (role 7) — rebuilt on project change.
+  List<Map<String, dynamic>> _seUsers = [];
+  /// Project-scoped Area Incharges (role 6) — rebuilt on project change.
+  List<Map<String, dynamic>> _areaInchargeUsers = [];
   Map<String, dynamic>? _existing;
 
   @override
@@ -107,12 +113,31 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
           _subReasonController.text = _form.subContractorReason;
           _form.recomputeRiskLevel(_riskLevels);
         }
+        _refreshAssignUsers();
         _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
     }
+  }
+
+  /// Mirrors web `OnChangeProject`: SE / Area Incharge lists come from the
+  /// selected project's `usersLst`.
+  void _refreshAssignUsers() {
+    final users = ProjectUsers.usersOf(_projects, _form.projectId);
+    _seUsers = ProjectUsers.usersForRole(users, 7);
+    _areaInchargeUsers = ProjectUsers.usersForRole(users, 6);
+  }
+
+  void _onChangeProject(int? projectId) {
+    setState(() {
+      _form.projectId = projectId ?? 0;
+      _form.assignTo = '';
+      _form.seId = 0;
+      _form.siId = 0;
+      _refreshAssignUsers();
+    });
   }
 
   void _syncControllers() {
@@ -140,16 +165,6 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
   List<Map<String, dynamic>> _riskOfType(String type) =>
       _riskLevels.where((e) => '${e['type']}' == type).toList();
 
-  List<Map<String, dynamic>> _usersForRole(int role) => ProjectUsers.usersForRole(
-        ProjectUsers.usersOf(_projects, _form.projectId),
-        role,
-      );
-
-  List<Map<String, dynamic>> _areaInchargeUsers() =>
-      ProjectUsers.usersForAreaIncharge(
-        ProjectUsers.usersOf(_projects, _form.projectId),
-      );
-
   String _nameOf(List<Map<String, dynamic>> items, int id) {
     for (final item in items) {
       if (ProjectUsers.asInt(item['id']) == id) {
@@ -167,9 +182,7 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
       setState(() {});
     } on FormatException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      AppSnack.error(context, e.message, title: 'Attachment');
     }
   }
 
@@ -185,7 +198,7 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
     _syncControllers();
     final error = _form.validateStep(_step);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      AppSnack.error(context, error, title: 'Required');
       return;
     }
     if (_step >= 4) {
@@ -200,7 +213,11 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
     if (text == null || text.isEmpty) {
       return 'Unable to save inspection';
     }
-    if (text.toLowerCase().contains('something went wrong')) {
+    final lower = text.toLowerCase();
+    if (lower.contains('something went wrong') ||
+        lower.contains('request entity too large') ||
+        lower.contains('payload too large') ||
+        lower.contains('413')) {
       return 'Upload failed. Please use a smaller photo or retake the attachment.';
     }
     return text;
@@ -210,7 +227,7 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
     _syncControllers();
     final error = _form.validateStep(4);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      AppSnack.error(context, error, title: 'Required');
       return;
     }
 
@@ -218,6 +235,24 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
     if (user == null) return;
 
     setState(() => _submitting = true);
+
+    try {
+      // Re-compress right before submit so image + signature stay within API limits.
+      _form.issuedImages = ensureUploadDataUrl(_form.issuedImages);
+      if (_form.issuedSignature.isNotEmpty && _form.issuedSignature != 'abcd') {
+        _form.issuedSignature = ensureUploadDataUrl(_form.issuedSignature);
+      }
+      if (_form.subContractorAttach.isNotEmpty) {
+        _form.subContractorAttach =
+            ensureUploadDataUrl(_form.subContractorAttach);
+      }
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      AppSnack.error(context, e.message, title: 'Upload');
+      return;
+    }
+
     final payload = _form.buildPayload(
       userId: user.id,
       existing: _existing,
@@ -236,32 +271,26 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
             );
       if (!mounted) return;
       if (result.isSuccess) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isEdit
-                  ? 'Inspection updated successfully'
-                  : 'Inspection created successfully',
-            ),
-            backgroundColor: AppColors.brandBlue,
-          ),
+        AppSnack.success(
+          context,
+          isEdit
+              ? 'Inspection updated successfully'
+              : 'Inspection created successfully',
         );
         context.go(ModuleKind.inspection.postSaveRoute);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_formatSaveError(result.message)),
-            backgroundColor: AppColors.danger,
-          ),
+        AppSnack.error(
+          context,
+          _formatSaveError(result.message),
+          title: 'Save failed',
         );
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Network error. Please try again.'),
-          backgroundColor: AppColors.danger,
-        ),
+      AppSnack.error(
+        context,
+        'Network error. Please try again.',
+        title: 'Connection',
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -579,11 +608,7 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
               ),
             )
             .toList(),
-        onChanged: (v) => setState(() {
-          _form.projectId = v ?? 0;
-          _form.seId = 0;
-          _form.siId = 0;
-        }),
+        onChanged: _onChangeProject,
       ),
       const SizedBox(height: 12),
       AppSelectField<String>(
@@ -762,12 +787,15 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
       ),
       const SizedBox(height: 12),
       AppSelectField<String>(
+        key: ValueKey('assign_to_${_form.projectId}'),
         label: 'Assign To',
         required: true,
+        enabled: _form.projectId > 0,
         value: _form.assignTo.isEmpty ? null : _form.assignTo,
-        options: InspectionFormState.assignToOptions
-            .map((a) => AppSelectOption(value: a, label: a))
-            .toList(),
+        options: const [
+          AppSelectOption(value: 'SE', label: 'Site Engineer'),
+          AppSelectOption(value: 'SI', label: 'Site Incharge'),
+        ],
         onChanged: (v) => setState(() {
           _form.assignTo = v ?? '';
           if (_form.assignTo != 'SE') _form.seId = 0;
@@ -776,11 +804,15 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
       if (_form.assignTo == 'SE') ...[
         const SizedBox(height: 12),
         AppSelectField<int>(
+          key: ValueKey('se_${_form.projectId}'),
           label: 'Site Engineer',
           required: true,
           enabled: _form.projectId > 0,
-          value: _form.seId == 0 ? null : _form.seId,
-          options: _usersForRole(7)
+          value: ProjectUsers.dropdownValue(
+            _form.seId == 0 ? null : _form.seId,
+            _seUsers.map((u) => ProjectUsers.asInt(u['id'])),
+          ),
+          options: _seUsers
               .map(
                 (u) => AppSelectOption(
                   value: ProjectUsers.asInt(u['id']),
@@ -793,11 +825,15 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
       ],
       const SizedBox(height: 12),
       AppSelectField<int>(
+        key: ValueKey('si_${_form.projectId}'),
         label: 'Area Incharge',
         required: true,
         enabled: _form.projectId > 0,
-        value: _form.siId == 0 ? null : _form.siId,
-        options: _areaInchargeUsers()
+        value: ProjectUsers.dropdownValue(
+          _form.siId == 0 ? null : _form.siId,
+          _areaInchargeUsers.map((u) => ProjectUsers.asInt(u['id'])),
+        ),
+        options: _areaInchargeUsers
             .map(
               (u) => AppSelectOption(
                 value: ProjectUsers.asInt(u['id']),
@@ -811,11 +847,23 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
   }
 
   List<Widget> _buildStep4() {
+    final hasData = AttachmentPreview.hasData(_form.issuedImages);
     return [
-      _label('Attachment', required: true),
-      _attachmentButton(
-        hasData: _form.issuedImages.isNotEmpty,
-        onTap: () => _pickImage((v) => setState(() => _form.issuedImages = v)),
+      AttachmentPreview(
+        label: 'Attachment *',
+        data: hasData ? _form.issuedImages : null,
+        height: 160,
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => _pickImage((v) => setState(() => _form.issuedImages = v)),
+        icon: Icon(hasData ? Icons.check_circle : Icons.attach_file),
+        label: Text(hasData ? 'Change attachment' : 'Add attachment'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.brandBlue,
+          side: const BorderSide(color: AppColors.brandBlue),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        ),
       ),
       const SizedBox(height: 16),
       const Text(
@@ -831,22 +879,6 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
         onSignatureChanged: (v) => setState(() => _form.issuedSignature = v),
       ),
     ];
-  }
-
-  Widget _attachmentButton({
-    required bool hasData,
-    required VoidCallback onTap,
-  }) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(hasData ? Icons.check_circle : Icons.attach_file),
-      label: Text(hasData ? 'Attachment added' : 'Add attachment'),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.brandBlue,
-        side: const BorderSide(color: AppColors.brandBlue),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-      ),
-    );
   }
 
   Widget _dateTimeRow({

@@ -101,9 +101,12 @@ class InspectionFormState {
     assignTo = item['assignTo']?.toString() ?? '';
     seId = ProjectUsers.asInt(item['seId']);
     siId = ProjectUsers.asInt(item['siId']);
-    issuedImages =
-        item['issuedImages']?.toString() ?? item['issuedImage']?.toString() ?? '';
-    issuedSignature = item['issuedSignature']?.toString() ?? '';
+    issuedImages = AttachmentMedia.resolveValue(item['issuedImages']) ??
+        AttachmentMedia.resolveValue(item['issuedImage']) ??
+        AttachmentMedia.resolveValue(item['attach']) ??
+        '';
+    issuedSignature =
+        AttachmentMedia.resolveValue(item['issuedSignature']) ?? '';
   }
 
   /// Mirrors MobileWeb backup `onRoskChange` (rate product → level min/max).
@@ -228,8 +231,9 @@ class InspectionFormState {
       ..['seId'] = assignTo == 'SE' ? seId : 0
       ..['siId'] = siId
       ..['issuedImages'] = issuedImages
-      // MobileWeb form control "attach" maps to issuedImages; API requires both.
-      ..['attach'] = issuedImages
+      // MobileWeb form "attach" is UI-only; API stores the photo in issuedImages.
+      // Do not duplicate the base64 payload (causes upload failures).
+      ..['attach'] = ''
       ..['issuedSignature'] = issuedSignature
       ..['issuedSignDatetime'] = textOrEmpty(merged['issuedSignDatetime']).isEmpty
           ? now

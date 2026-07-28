@@ -9,6 +9,7 @@ import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/widgets/app_select_field.dart';
+import 'package:insafehands/widgets/attachment_preview.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
 import 'package:insafehands/widgets/work_permit_stepper.dart';
@@ -694,13 +695,18 @@ class _CreateNearMissScreenState extends State<CreateNearMissScreen> {
   }
 
   List<Widget> _buildStep4() {
-    final hasImage = _form.images.trim().isNotEmpty;
+    final hasImage = AttachmentPreview.hasData(_form.images);
     return [
-      _label('Attachment', required: true),
+      AttachmentPreview(
+        label: 'Attachment *',
+        data: hasImage ? _form.images : null,
+        height: 160,
+      ),
+      const SizedBox(height: 8),
       OutlinedButton.icon(
-        onPressed: () => _pickImage((v) => _form.images = v),
+        onPressed: () => _pickImage((v) => setState(() => _form.images = v)),
         icon: Icon(hasImage ? Icons.check_circle : Icons.attach_file),
-        label: Text(hasImage ? 'Attachment added' : 'Add attachment'),
+        label: Text(hasImage ? 'Change attachment' : 'Add attachment'),
       ),
       const SizedBox(height: 16),
       _label('Initials', required: true),

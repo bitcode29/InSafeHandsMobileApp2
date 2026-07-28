@@ -451,6 +451,30 @@ extension ModuleKindX on ModuleKind {
     return int.tryParse(value?.toString() ?? '') ?? 0;
   }
 
+  /// Display name for who the record was initiated/assigned for.
+  String initiatedForLabel(Map<String, dynamic> item) {
+    String read(String key) {
+      final value = item[key]?.toString().trim() ?? '';
+      return value.isEmpty ? '' : value;
+    }
+
+    for (final key in const ['assignToName', 'assignUserName']) {
+      final value = read(key);
+      if (value.isNotEmpty) return value;
+    }
+
+    // Inspection: assignTo is role code SE/SI; person names are seName/siName.
+    final assignTo = read('assignTo').toUpperCase();
+    if (assignTo == 'SE' && read('seName').isNotEmpty) return read('seName');
+    if (assignTo == 'SI' && read('siName').isNotEmpty) return read('siName');
+
+    for (final key in const ['seName', 'siName']) {
+      final value = read(key);
+      if (value.isNotEmpty) return value;
+    }
+    return '-';
+  }
+
   /// Read-only detail rows for the view screen.
   List<MapEntry<String, String>> viewDetailFields(Map<String, dynamic> item) {
     String read(String key) {
@@ -459,17 +483,23 @@ extension ModuleKindX on ModuleKind {
       return value.toString();
     }
 
+    String firstNonEmpty(List<String> keys) {
+      for (final key in keys) {
+        final value = read(key);
+        if (value != '-') return value;
+      }
+      return '-';
+    }
+
     final common = <MapEntry<String, String>>[
       MapEntry('ID', read('id')),
       MapEntry('Location', read('location')),
       MapEntry('Project', read('projectName')),
+      MapEntry('Initiated for', initiatedForLabel(item)),
       MapEntry(
-        'Initiated for',
-        read('assignToName') == '-'
-            ? read('assignUserName')
-            : read('assignToName'),
+        'Initiated by',
+        firstNonEmpty(const ['issuedName', 'assuedUserName', 'createdBy']),
       ),
-      MapEntry('Initiated by', read('issuedName')),
       MapEntry('Date', read('date')),
     ];
 
@@ -535,7 +565,15 @@ extension ModuleKindX on ModuleKind {
         MapEntry('Expected closure date', read('expectDate')),
         MapEntry('Expected closure time', read('expectTime')),
         MapEntry('Action', read('action')),
-        MapEntry('Assign to', read('assignTo')),
+        MapEntry(
+          'Assign to',
+          () {
+            final assignTo = read('assignTo').toUpperCase();
+            if (assignTo == 'SE') return 'Site Engineer';
+            if (assignTo == 'SI') return 'Area Incharge';
+            return read('assignTo');
+          }(),
+        ),
         MapEntry('Site Engineer', read('seName')),
         MapEntry('Area Incharge', read('siName')),
       ],

@@ -8,6 +8,7 @@ import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/work_permit_history.dart';
+import 'package:insafehands/widgets/attachment_preview.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
 import 'package:insafehands/widgets/work_permit_basic_data_card.dart';
@@ -289,6 +290,17 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
+                      if (permit != null) ...[
+                        AttachmentPreview(
+                          label: 'Permit attachment',
+                          data: AttachmentPreview.firstFrom(
+                            permit,
+                            AttachmentPreview.permitAttachmentKeys,
+                          ),
+                          height: 160,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       Row(
                         children: [
                           const Expanded(
@@ -327,44 +339,21 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      const Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Attachment ',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.brandBlue,
-                              ),
-                            ),
-                            TextSpan(
-                              text: '*',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: Colors.red,
-                              ),
-                            ),
-                          ],
-                        ),
+                      AttachmentPreview(
+                        label: 'Approval attachment',
+                        data: _userImage.isEmpty ? null : _userImage,
+                        height: 140,
                       ),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed: _submitting ? null : _pickAttachment,
                         icon: const Icon(Icons.attach_file),
                         label: Text(
-                          _userImage.isEmpty ? 'Add attachment' : 'Change attachment',
+                          _userImage.isEmpty
+                              ? 'Add attachment'
+                              : 'Change attachment',
                         ),
                       ),
-                      if (_userImage.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'Attachment added',
-                          style: TextStyle(
-                            color: Colors.green.shade700,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
                       const SizedBox(height: 16),
                       const Text(
                         'Comment',

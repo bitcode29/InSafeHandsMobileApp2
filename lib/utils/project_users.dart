@@ -115,3 +115,88 @@ class Base64Image {
     }
   }
 }
+
+/// Shared attachment value helpers for create/view screens.
+class AttachmentMedia {
+  AttachmentMedia._();
+
+  static bool hasData(String? value) {
+    final text = value?.trim() ?? '';
+    return text.isNotEmpty &&
+        text != '-' &&
+        text.toLowerCase() != 'abcd' &&
+        text.toLowerCase() != 'null';
+  }
+
+  static bool isNetworkUrl(String? value) {
+    if (!hasData(value)) return false;
+    final lower = value!.trim().toLowerCase();
+    return lower.startsWith('http://') || lower.startsWith('https://');
+  }
+
+  /// Resolve first usable media string from a raw API value (string / list / map).
+  static String? resolveValue(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is String) {
+      return hasData(raw) ? raw.trim() : null;
+    }
+    if (raw is List) {
+      for (final item in raw) {
+        final resolved = resolveValue(item);
+        if (resolved != null) return resolved;
+      }
+      return null;
+    }
+    if (raw is Map) {
+      for (final key in const [
+        'url',
+        'image',
+        'imageUrl',
+        'src',
+        'data',
+        'base64',
+        'file',
+        'path',
+        'seImage',
+        'issuedImage',
+        'issuedImages',
+        'attach',
+        'images',
+      ]) {
+        final resolved = resolveValue(raw[key]);
+        if (resolved != null) return resolved;
+      }
+      for (final value in raw.values) {
+        final resolved = resolveValue(value);
+        if (resolved != null) return resolved;
+      }
+    }
+    final asText = raw.toString();
+    return hasData(asText) ? asText.trim() : null;
+  }
+
+  static String? firstFrom(Map<String, dynamic> item, List<String> keys) {
+    for (final key in keys) {
+      final resolved = resolveValue(item[key]);
+      if (resolved != null) return resolved;
+    }
+    return null;
+  }
+
+  static const commonKeys = [
+    'images',
+    'seImage',
+    'issuedImage',
+    'issuedImages',
+    'attach',
+    'userImage',
+    'approverdImage',
+    'approvedImage',
+    'siImage',
+    'actionAttach',
+    'subContractorAttach',
+    'subContractorAttachment',
+    'workerAttachment',
+  ];
+}
+

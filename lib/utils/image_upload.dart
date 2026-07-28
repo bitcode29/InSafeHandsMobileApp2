@@ -5,7 +5,8 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
 /// API rejects individual base64 attachment fields above ~64KB.
-const int maxUploadDataUrlLength = 55000;
+/// Keep headroom so payloads with image + signature stay under gateway limits.
+const int maxUploadDataUrlLength = 40000;
 
 /// Picks a gallery image and returns a JPEG data URL within [maxUploadDataUrlLength].
 Future<String?> pickCompressedImageDataUrl({
@@ -14,9 +15,9 @@ Future<String?> pickCompressedImageDataUrl({
 }) async {
   final picked = await (picker ?? ImagePicker()).pickImage(
     source: source,
-    maxWidth: 1280,
-    maxHeight: 1280,
-    imageQuality: 85,
+    maxWidth: 1024,
+    maxHeight: 1024,
+    imageQuality: 70,
   );
   if (picked == null) return null;
 
@@ -31,14 +32,14 @@ String bytesToJpegDataUrl(Uint8List bytes, {int maxLength = maxUploadDataUrlLeng
     throw const FormatException('Unable to read image file');
   }
 
-  var width = decoded.width > 1280 ? 1280 : decoded.width;
-  while (width >= 240) {
+  var width = decoded.width > 960 ? 960 : decoded.width;
+  while (width >= 160) {
     final resized = width == decoded.width
         ? decoded
         : img.copyResize(decoded, width: width);
 
-    var quality = 85;
-    while (quality >= 25) {
+    var quality = 70;
+    while (quality >= 20) {
       final encoded = img.encodeJpg(resized, quality: quality);
       final dataUrl = 'data:image/jpeg;base64,${base64Encode(encoded)}';
       if (dataUrl.length <= maxLength) {
@@ -47,7 +48,7 @@ String bytesToJpegDataUrl(Uint8List bytes, {int maxLength = maxUploadDataUrlLeng
       quality -= 10;
     }
 
-    width = (width * 0.75).round();
+    width = (width * 0.7).round();
   }
 
   throw const FormatException(

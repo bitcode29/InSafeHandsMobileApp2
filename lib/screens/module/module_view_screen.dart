@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_theme.dart';
@@ -9,6 +7,7 @@ import 'package:insafehands/models/work_permit_form_state.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/work_permit_history.dart';
+import 'package:insafehands/widgets/attachment_preview.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/work_permit_basic_data_card.dart';
 import 'package:intl/intl.dart';
@@ -266,7 +265,18 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
       'Status',
       'Time',
     };
-    final overview = fields.where((f) => overviewKeys.contains(f.key)).toList();
+    final overview = fields
+        .where((f) => overviewKeys.contains(f.key))
+        .where(
+          (f) =>
+              f.key != 'ID' &&
+              f.key != 'Status' &&
+              f.key != 'Date' &&
+              f.key != 'Time' &&
+              f.key != 'Location' &&
+              f.key != 'Project',
+        )
+        .toList();
     final details =
         fields.where((f) => !overviewKeys.contains(f.key)).toList();
     final riskFields = details.where((f) => _isRiskField(f.key)).toList();
@@ -285,24 +295,22 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
           location: _text(item['location']),
           project: _text(item['projectName']),
         ),
-        const SizedBox(height: 12),
-        _sectionCard(
-          title: 'Overview',
-          child: Column(
-            children: [
-              for (final field in overview)
-                if (field.key != 'ID' &&
-                    field.key != 'Status' &&
-                    field.key != 'Date' &&
-                    field.key != 'Time')
+        if (overview.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _sectionCard(
+            title: 'Overview',
+            child: Column(
+              children: [
+                for (final field in overview)
                   _detailTile(
                     icon: _iconForLabel(field.key),
                     label: field.key,
                     value: field.value,
                   ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
         if (otherDetails.isNotEmpty) ...[
           const SizedBox(height: 12),
           _sectionCard(
@@ -355,21 +363,7 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
             children: [
               _mediaBlock(
                 'Photo / Attachment',
-                _firstMedia(
-                  item,
-                  const [
-                    'images',
-                    'seImage',
-                    'issuedImages',
-                    'issuedImage',
-                    'attach',
-                    'userImage',
-                    'approverdImage',
-                    'approvedImage',
-                    'subContractorAttachment',
-                    'workerAttachment',
-                  ],
-                ),
+                _firstMedia(item, AttachmentMedia.commonKeys),
               ),
               const SizedBox(height: 12),
               _mediaBlock(
@@ -382,29 +376,34 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
                     'signature',
                   ],
                 ),
+                emptyText: 'No initials',
               ),
-              if (_hasMedia(item['subContractorAttach'])) ...[
+              if (kind == ModuleKind.workPermit ||
+                  _hasMedia(item['subContractorAttach'])) ...[
                 const SizedBox(height: 12),
                 _mediaBlock(
                   'Subcontractor attachment',
-                  item['subContractorAttach']?.toString(),
+                  AttachmentMedia.resolveValue(item['subContractorAttach']),
                 ),
               ],
-              if (_hasMedia(item['siImage'])) ...[
+              if (kind == ModuleKind.workPermit ||
+                  _hasMedia(item['siImage'])) ...[
                 const SizedBox(height: 12),
                 _mediaBlock(
                   'Area Incharge attachment',
-                  item['siImage']?.toString(),
+                  AttachmentMedia.resolveValue(item['siImage']),
                 ),
               ],
-              if (_hasMedia(item['actionAttach'])) ...[
+              if (kind == ModuleKind.workPermit ||
+                  _hasMedia(item['actionAttach'])) ...[
                 const SizedBox(height: 12),
                 _mediaBlock(
                   'Action attachment',
-                  item['actionAttach']?.toString(),
+                  AttachmentMedia.resolveValue(item['actionAttach']),
                 ),
               ],
-              if (_hasMedia(item['siSignature']) ||
+              if (kind == ModuleKind.workPermit ||
+                  _hasMedia(item['siSignature']) ||
                   _hasMedia(item['approvedSignature'])) ...[
                 const SizedBox(height: 12),
                 _mediaBlock(
@@ -413,6 +412,7 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
                     item,
                     const ['siSignature', 'approvedSignature'],
                   ),
+                  emptyText: 'No initials',
                 ),
               ],
             ],
@@ -711,74 +711,21 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
     );
   }
 
-  bool _hasMedia(dynamic value) {
-    final text = value?.toString().trim() ?? '';
-    return text.isNotEmpty && text != '-' && text.toLowerCase() != 'abcd';
-  }
+  bool _hasMedia(dynamic value) =>
+      AttachmentMedia.hasData(AttachmentMedia.resolveValue(value));
 
-  String? _firstMedia(Map<String, dynamic> item, List<String> keys) {
-    for (final key in keys) {
-      final value = item[key]?.toString();
-      if (_hasMedia(value)) return value;
-    }
-    return null;
-  }
+  String? _firstMedia(Map<String, dynamic> item, List<String> keys) =>
+      AttachmentMedia.firstFrom(item, keys);
 
-  Widget _mediaBlock(String title, String? data) {
-    final bytes = Base64Image.decode(data);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: AppTypography.captionStyle(color: Colors.grey.shade600)
-              .copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.inputFill,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppColors.brandBlue.withValues(alpha: 0.08),
-            ),
-          ),
-          child: bytes == null
-              ? Row(
-                  children: [
-                    Icon(Icons.image_not_supported_outlined,
-                        size: 18, color: Colors.grey.shade600),
-                    const SizedBox(width: 8),
-                    Text(
-                      'No $title',
-                      style: TextStyle(color: Colors.grey.shade700),
-                    ),
-                  ],
-                )
-              : ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.memory(
-                    Uint8List.fromList(bytes),
-                    height: 180,
-                    width: double.infinity,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, error, stackTrace) => Row(
-                      children: [
-                        Icon(Icons.broken_image_outlined,
-                            size: 18, color: Colors.grey.shade600),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Unable to display image',
-                          style: TextStyle(color: Colors.grey.shade700),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-        ),
-      ],
+  Widget _mediaBlock(
+    String title,
+    String? data, {
+    String emptyText = 'No attachment',
+  }) {
+    return AttachmentPreview(
+      label: title,
+      data: data,
+      emptyText: emptyText,
     );
   }
 }

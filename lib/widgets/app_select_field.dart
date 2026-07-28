@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 
 class AppSelectOption<T> {
   const AppSelectOption({required this.value, required this.label});
@@ -51,10 +52,10 @@ class AppSelectField<T> extends StatelessWidget {
   Future<void> _openPicker(BuildContext context) async {
     if (!enabled) return;
     if (options.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('No $label options available for the selected project'),
-        ),
+      AppSnack.error(
+        context,
+        'No $label options available for the selected project',
+        title: 'Unavailable',
       );
       return;
     }

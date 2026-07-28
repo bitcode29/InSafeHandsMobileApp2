@@ -3,6 +3,7 @@ import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/models/work_permit_form_state.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/work_permit_history.dart';
+import 'package:insafehands/widgets/attachment_preview.dart';
 import 'package:insafehands/widgets/precaution_checklist.dart';
 import 'package:intl/intl.dart';
 
@@ -267,6 +268,14 @@ class WorkPermitBasicDataCard extends StatelessWidget {
           _fieldLabel('EHS Incharge'),
           _readOnlyField(
             WorkPermitHistory.displayName(permit['ehsInchargeName']),
+          ),
+          const SizedBox(height: 12),
+          AttachmentPreview(
+            label: 'Permit attachment',
+            data: AttachmentPreview.firstFrom(
+              permit,
+              AttachmentPreview.permitAttachmentKeys,
+            ),
           ),
         ],
       ),

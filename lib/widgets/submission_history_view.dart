@@ -346,11 +346,7 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                 id: item['id']?.toString() ?? '-',
                                 date: _dateLabel(item),
                                 location: item['location']?.toString() ?? '-',
-                                initiatedFor: item['assignToName']
-                                        ?.toString() ??
-                                    item['assignUserName']?.toString() ??
-                                    item['seName']?.toString() ??
-                                    '-',
+                                initiatedFor: _selected.initiatedForLabel(item),
                                 initiatedBy: item['issuedName']?.toString() ??
                                     item['assuedUserName']?.toString() ??
                                     item['createdBy']?.toString() ??
