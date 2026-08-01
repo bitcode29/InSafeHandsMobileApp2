@@ -11,6 +11,7 @@ import 'package:insafehands/utils/work_permit_history.dart';
 import 'package:insafehands/widgets/attachment_preview.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
+import 'package:insafehands/widgets/work_permit_attachment_panels.dart';
 import 'package:insafehands/widgets/work_permit_basic_data_card.dart';
 import 'package:provider/provider.dart';
 
@@ -105,7 +106,7 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
         groups = WorkPermitFormState.groupsFromExistingMaps(maps);
       }
 
-      if (!WorkPermitHistory.isSiApprovalPending(record, user.id)) {
+      if (!WorkPermitHistory.opensApproval(record, user.id)) {
         setState(() {
           _permit = record;
           _precautionGroups = groups;
@@ -150,15 +151,38 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
     }
   }
 
-  bool get _canSubmit => !_submitting && _siteVerify;
+  bool get _canSubmit {
+    if (_submitting) return false;
+    if (_phase == 3) return true;
+    return _siteVerify;
+  }
+
+  String get _actionTitle {
+    switch (_phase) {
+      case 2:
+        return 'Initials of EHS Incharge';
+      case 3:
+        return 'Closure by Site Engineer';
+      case 4:
+        return 'Initials of Closer EHS';
+      default:
+        return 'Initials of Area Incharge';
+    }
+  }
 
   Future<void> _submit({required int status}) async {
     final user = context.read<AuthProvider>().user;
     if (user == null) return;
 
-    if (!_siteVerify) {
+    if (_phase != 3 && !_siteVerify) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please activate Site Verified first')),
+      );
+      return;
+    }
+    if (_userImage.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Attachment is required')),
       );
       return;
     }
@@ -178,7 +202,7 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
           'userSignature': _userSignature,
           'userImage': _userImage,
           'comment': _commentController.text.trim(),
-          'siteVerify': _siteVerify,
+          'siteVerify': _phase == 3 ? false : _siteVerify,
           'status': status,
           'phase': _phase,
         },
@@ -186,9 +210,11 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
       if (!mounted) return;
 
       if (result.isSuccess) {
-        final msg = status == 2
-            ? 'Work Permit Approved Successfully'
-            : 'Work Permit Rejected Successfully';
+        final msg = _phase == 3
+            ? 'Work Permit Submitted Successfully'
+            : (status == 2
+                ? 'Work Permit Approved Successfully'
+                : 'Work Permit Rejected Successfully');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg), backgroundColor: AppColors.brandBlue),
         );
@@ -230,7 +256,7 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
       child: Column(
         children: [
           PageSubHeader(
-            title: 'Approve Work Permit',
+            title: _phase == 3 ? 'Close Work Permit' : 'Approve Work Permit',
             onBack: () => context.go(ModuleKind.workPermit.postSaveRoute),
           ),
           Expanded(
@@ -247,6 +273,8 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
                     recordId: widget.recordId,
                   ),
                   const SizedBox(height: 16),
+                  WorkPermitAttachmentPanels(permit: permit),
+                  const SizedBox(height: 16),
                 ],
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -260,9 +288,9 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Initials of Area Incharge',
-                        style: TextStyle(
+                      Text(
+                        _actionTitle,
+                        style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           color: AppColors.brandBlue,
                           fontSize: 16,
@@ -289,71 +317,113 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      if (permit != null) ...[
-                        AttachmentPreview(
-                          label: 'Permit attachment',
-                          data: AttachmentPreview.firstFrom(
-                            permit,
-                            AttachmentPreview.permitAttachmentKeys,
-                          ),
-                          height: 160,
-                        ),
+                      if (_phase != 3) ...[
                         const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: 'Site Verified? ',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.brandBlue,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: '*',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.red,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Switch.adaptive(
+                              value: _siteVerify,
+                              activeTrackColor: AppColors.brandBlue,
+                              onChanged: _submitting
+                                  ? null
+                                  : (value) =>
+                                      setState(() => _siteVerify = value),
+                            ),
+                            Text(
+                              _siteVerify ? 'Yes' : 'No',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
                       ],
+                      const SizedBox(height: 12),
+                      const Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Attachment',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.brandBlue,
+                              ),
+                            ),
+                            TextSpan(
+                              text: ' *',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: Colors.red,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
-                          const Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: 'Site Verified? ',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.brandBlue,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: '*',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.red,
-                                    ),
-                                  ),
-                                ],
+                          Material(
+                            color: AppColors.brandBlack,
+                            borderRadius: BorderRadius.circular(8),
+                            child: InkWell(
+                              onTap: _submitting ? null : _pickAttachment,
+                              borderRadius: BorderRadius.circular(8),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                child: Icon(
+                                  Icons.attach_file,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
                               ),
                             ),
                           ),
-                          Switch.adaptive(
-                            value: _siteVerify,
-                            activeTrackColor: AppColors.brandBlue,
-                            onChanged: _submitting
-                                ? null
-                                : (value) => setState(() => _siteVerify = value),
-                          ),
+                          const SizedBox(width: 10),
                           Text(
-                            _siteVerify ? 'Yes' : 'No',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            _userImage.isEmpty
+                                ? 'Add attachment'
+                                : 'File Uploaded',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: _userImage.isEmpty
+                                  ? Colors.grey.shade700
+                                  : const Color(0xFF2E7D32),
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      AttachmentPreview(
-                        label: 'Approval attachment',
-                        data: _userImage.isEmpty ? null : _userImage,
-                        height: 140,
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: _submitting ? null : _pickAttachment,
-                        icon: const Icon(Icons.attach_file),
-                        label: Text(
-                          _userImage.isEmpty
-                              ? 'Add attachment'
-                              : 'Change attachment',
+                      if (_userImage.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        AttachmentPreview(
+                          label: '',
+                          data: _userImage,
+                          height: 140,
                         ),
-                      ),
+                      ],
                       const SizedBox(height: 16),
                       const Text(
                         'Comment',
@@ -393,66 +463,116 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
                         },
                       ),
                       const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: _canSubmit
-                                  ? () => _submit(status: 3)
-                                  : null,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.danger,
-                                foregroundColor: Colors.white,
-                                disabledBackgroundColor:
-                                    AppColors.danger.withValues(alpha: 0.35),
-                                minimumSize: const Size(0, 52),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                      if (_phase == 3)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton(
+                                onPressed: _submitting
+                                    ? null
+                                    : () => context.go(
+                                          ModuleKind.workPermit.postSaveRoute,
+                                        ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.brandBlack,
+                                  foregroundColor: Colors.white,
+                                  minimumSize: const Size(0, 52),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
+                                child: const Text('Cancel'),
                               ),
-                              child: _submitting
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Text('Reject'),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: _canSubmit
-                                  ? () => _submit(status: 2)
-                                  : null,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.green.shade600,
-                                foregroundColor: Colors.white,
-                                disabledBackgroundColor:
-                                    Colors.green.withValues(alpha: 0.35),
-                                minimumSize: const Size(0, 52),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: ElevatedButton(
+                                onPressed: _canSubmit
+                                    ? () => _submit(status: 1)
+                                    : null,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.brandYellow,
+                                  foregroundColor: AppColors.brandBlack,
+                                  minimumSize: const Size(0, 52),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
+                                child: _submitting
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Text('Submit'),
                               ),
-                              child: const Text('Approve'),
+                            ),
+                          ],
+                        )
+                      else ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton(
+                                onPressed: _canSubmit
+                                    ? () => _submit(status: 3)
+                                    : null,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.danger,
+                                  foregroundColor: Colors.white,
+                                  disabledBackgroundColor: AppColors.danger
+                                      .withValues(alpha: 0.35),
+                                  minimumSize: const Size(0, 52),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: _submitting
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Text('Reject'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: ElevatedButton(
+                                onPressed: _canSubmit
+                                    ? () => _submit(status: 2)
+                                    : null,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.green.shade600,
+                                  foregroundColor: Colors.white,
+                                  disabledBackgroundColor:
+                                      Colors.green.withValues(alpha: 0.35),
+                                  minimumSize: const Size(0, 52),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: const Text('Approve'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (!_siteVerify) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'Activate Site Verified to enable Approve / Reject.',
+                            style: TextStyle(
+                              color: Colors.orange.shade800,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
                             ),
                           ),
                         ],
-                      ),
-                      if (!_siteVerify) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          'Activate Site Verified to enable Approve / Reject.',
-                          style: TextStyle(
-                            color: Colors.orange.shade800,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
-                        ),
                       ],
                     ],
                   ),

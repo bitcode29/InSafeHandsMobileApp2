@@ -131,9 +131,7 @@ class WorkPermitHistoryCard extends StatelessWidget {
           if (actionLabel != null) ...[
             const SizedBox(height: 12),
             Material(
-              color: actionLabel == 'Edit'
-                  ? AppColors.brandBlue
-                  : const Color(0xFF2E7D32),
+              color: _actionColor(actionLabel!),
               borderRadius: BorderRadius.circular(10),
               child: InkWell(
                 onTap: onAction,
@@ -150,6 +148,53 @@ class WorkPermitHistoryCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Color _actionColor(String label) {
+    switch (label) {
+      case 'Pending For Approval':
+      case 'Pending For Closure':
+      case 'Closure Submitted for Approval':
+        return const Color(0xFFFFC107); // web btn-warning
+      case 'Rejected':
+        return AppColors.danger;
+      case 'Closure is approved':
+        return const Color(0xFF2E7D32);
+      case 'Modify':
+      case 'Edit':
+        return AppColors.brandBlue;
+      default:
+        return AppColors.brandBlue; // View
+    }
+  }
+
+  Color _actionForeground(String label) {
+    switch (label) {
+      case 'Pending For Approval':
+      case 'Pending For Closure':
+      case 'Closure Submitted for Approval':
+        return AppColors.brandBlack;
+      default:
+        return Colors.white;
+    }
+  }
+
+  IconData _actionIcon(String label) {
+    switch (label) {
+      case 'Modify':
+      case 'Edit':
+        return Icons.edit_outlined;
+      case 'Pending For Approval':
+      case 'Pending For Closure':
+      case 'Closure Submitted for Approval':
+        return Icons.hourglass_top_rounded;
+      case 'Rejected':
+        return Icons.cancel_outlined;
+      case 'Closure is approved':
+        return Icons.check_circle_outline;
+      default:
+        return Icons.visibility_outlined;
+    }
   }
 
   Widget _detailRow({
@@ -191,6 +236,7 @@ class WorkPermitHistoryCard extends StatelessWidget {
   }
 
   Widget _actionLabel(String label) {
+    final fg = _actionForeground(label);
     return Row(
       children: [
         const SizedBox(
@@ -201,23 +247,22 @@ class WorkPermitHistoryCard extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                label == 'Edit' ? Icons.edit_outlined : Icons.visibility_outlined,
-                size: 18,
-                color: Colors.white,
-              ),
+              Icon(_actionIcon(label), size: 18, color: fg),
               const SizedBox(width: 8),
-              Text(
-                label,
-                style: AppTypography.labelStyle(
-                  color: Colors.white,
-                  weight: FontWeight.w800,
-                ).copyWith(fontSize: AppTypography.status),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.labelStyle(
+                    color: fg,
+                    weight: FontWeight.w800,
+                  ).copyWith(fontSize: AppTypography.status),
+                ),
               ),
             ],
           ),
         ),
-        const Icon(Icons.chevron_right, size: 20, color: Colors.white),
+        Icon(Icons.chevron_right, size: 20, color: fg),
       ],
     );
   }

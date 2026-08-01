@@ -270,7 +270,7 @@ class WorkPermitFormState {
     }
 
     noOfWorkers = ProjectUsers.asInt(item['noOfWorkers']);
-    isPPEs = item['isPPEs'] == true || item['isPPEs']?.toString().toLowerCase() == 'true';
+    isPPEs = ProjectUsers.asBool(item['isPPEs']);
     otherPPE = item['otherPPE']?.toString() ?? '';
     siId = ProjectUsers.asInt(item['siId']);
     ehsInchargeId = ProjectUsers.asInt(item['ehsInchargeId']);
@@ -294,23 +294,53 @@ class WorkPermitFormState {
           .toList();
     }
 
-    ppeChecks = _parsePpeProvided(item['ppeProvided']);
+    ppeChecks = parsePpeProvided(item['ppeProvided']);
+    if (!isPPEs && ppeChecks.values.any((v) => v)) {
+      isPPEs = true;
+    }
   }
 
-  static Map<int, bool> _parsePpeProvided(dynamic raw) {
+  static Map<int, bool> parsePpeProvided(dynamic raw) {
     if (raw == null) return {};
     try {
       Map<String, dynamic> map;
-      if (raw is String && raw.trim().isNotEmpty) {
-        map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      if (raw is String) {
+        final text = raw.trim();
+        if (text.isEmpty || text == '{}' || text == '[]') return {};
+        final decoded = jsonDecode(text);
+        if (decoded is Map) {
+          map = Map<String, dynamic>.from(decoded);
+        } else if (decoded is List) {
+          // Some payloads send a list of {id, isCheck} objects.
+          final out = <int, bool>{};
+          for (final item in decoded.whereType<Map>()) {
+            final id = ProjectUsers.asInt(item['id']);
+            if (id > 0) {
+              out[id] = ProjectUsers.asBool(item['isCheck'] ?? item['value']);
+            }
+          }
+          return out;
+        } else {
+          return {};
+        }
       } else if (raw is Map) {
         map = Map<String, dynamic>.from(raw);
+      } else if (raw is List) {
+        final out = <int, bool>{};
+        for (final item in raw.whereType<Map>()) {
+          final id = ProjectUsers.asInt(item['id']);
+          if (id > 0) {
+            out[id] = ProjectUsers.asBool(item['isCheck'] ?? item['value']);
+          }
+        }
+        return out;
       } else {
         return {};
       }
-      return map.map(
-        (key, value) => MapEntry(ProjectUsers.asInt(key), value == true),
-      );
+      return {
+        for (final entry in map.entries)
+          ProjectUsers.asInt(entry.key): ProjectUsers.asBool(entry.value),
+      };
     } catch (_) {
       return {};
     }
@@ -339,14 +369,7 @@ class WorkPermitFormState {
     return out;
   }
 
-  String ppeProvidedJson() {
-    final selected = <String, bool>{};
-    ppeChecks.forEach((key, value) {
-      if (value) selected['$key'] = true;
-    });
-    if (selected.isEmpty) return '{}';
-    return selected.entries.map((e) => '"${e.key}":${e.value}').join(',');
-  }
+  String ppeProvidedJson() => _encodePpe();
 
   /// Returns null when valid, otherwise an error message.
   String? validateStep(int step) {
@@ -481,6 +504,7 @@ class WorkPermitFormState {
   }
 
   String _encodePpe() {
+    if (!isPPEs) return '{}';
     final selected = <int, bool>{};
     ppeChecks.forEach((key, value) {
       if (value) selected[key] = true;

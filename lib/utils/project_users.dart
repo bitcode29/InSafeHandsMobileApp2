@@ -10,6 +10,15 @@ class ProjectUsers {
     return int.tryParse(text) ?? double.tryParse(text)?.round() ?? 0;
   }
 
+  /// True for bool true, 1, "1", "true", "yes", "y".
+  static bool asBool(dynamic value) {
+    if (value == true) return true;
+    if (value == false || value == null) return false;
+    if (value is num) return value != 0;
+    final text = value.toString().trim().toLowerCase();
+    return text == 'true' || text == '1' || text == 'yes' || text == 'y';
+  }
+
   static List<Map<String, dynamic>> usersOf(
     List<Map<String, dynamic>> projects,
     int projectId,

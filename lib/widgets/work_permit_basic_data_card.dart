@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:insafehands/config/app_theme.dart';
+import 'package:insafehands/models/work_permit_constants.dart';
 import 'package:insafehands/models/work_permit_form_state.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/work_permit_history.dart';
-import 'package:insafehands/widgets/attachment_preview.dart';
 import 'package:insafehands/widgets/precaution_checklist.dart';
 import 'package:intl/intl.dart';
 
@@ -112,8 +112,9 @@ class WorkPermitBasicDataCard extends StatelessWidget {
             .map((e) => Map<String, dynamic>.from(e))
             .toList()
         : <Map<String, dynamic>>[];
-    final isPpe = permit['isPPEs'] == true ||
-        permit['isPPEs']?.toString().toLowerCase() == 'true';
+    final ppeChecks = WorkPermitFormState.parsePpeProvided(permit['ppeProvided']);
+    final isPpe = ProjectUsers.asBool(permit['isPPEs']) ||
+        ppeChecks.values.any((checked) => checked);
     final id = recordId ?? ProjectUsers.asInt(permit['id']);
     final headerTitle = title ?? WorkPermitHistory.permitTitle(permit);
 
@@ -250,11 +251,50 @@ class WorkPermitBasicDataCard extends StatelessWidget {
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-              Switch.adaptive(value: isPpe, onChanged: null),
+              AbsorbPointer(
+                child: Switch.adaptive(
+                  value: isPpe,
+                  activeThumbColor: AppColors.brandBlue,
+                  activeTrackColor: AppColors.brandBlue.withValues(alpha: 0.45),
+                  onChanged: (_) {},
+                ),
+              ),
             ],
           ),
           if (isPpe) ...[
             const SizedBox(height: 8),
+            _fieldLabel('Safety precautions for any other activity'),
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: AppColors.inputFill,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  for (final ppe in WorkPermitConstants.ppeItems)
+                    CheckboxListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      dense: true,
+                      controlAffinity: ListTileControlAffinity.trailing,
+                      title: Text(
+                        ppe.name,
+                        style: TextStyle(
+                          color: (ppeChecks[ppe.id] ?? false)
+                              ? const Color(0xFF2E7D32)
+                              : AppColors.brandBlack,
+                          fontWeight: (ppeChecks[ppe.id] ?? false)
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      value: ppeChecks[ppe.id] ?? false,
+                      onChanged: null,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             _fieldLabel('Other PPE'),
             _readOnlyField(
               WorkPermitHistory.displayName(permit['otherPPE']),
@@ -268,14 +308,6 @@ class WorkPermitBasicDataCard extends StatelessWidget {
           _fieldLabel('EHS Incharge'),
           _readOnlyField(
             WorkPermitHistory.displayName(permit['ehsInchargeName']),
-          ),
-          const SizedBox(height: 12),
-          AttachmentPreview(
-            label: 'Permit attachment',
-            data: AttachmentPreview.firstFrom(
-              permit,
-              AttachmentPreview.permitAttachmentKeys,
-            ),
           ),
         ],
       ),

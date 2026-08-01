@@ -181,11 +181,7 @@ extension ModuleKindX on ModuleKind {
   /// Button label — matches MobileWeb history templates.
   String historyActionLabel(Map<String, dynamic> item, int userId) {
     if (this == ModuleKind.workPermit) {
-      if (_workPermitOpensEdit(item, userId)) return 'Edit';
-      if (WorkPermitHistory.isSiApprovalPending(item, userId)) {
-        return 'Pending For Approval';
-      }
-      return 'View';
+      return WorkPermitHistory.actionLabel(item, userId);
     }
     if (usesEditViewHistoryAction) {
       final isRead = _historyIsRead(item);
@@ -206,7 +202,7 @@ extension ModuleKindX on ModuleKind {
   /// Whether tapping the card should open the edit form (MobileWeb [onEdit]).
   bool historyOpensEdit(Map<String, dynamic> item, int userId) {
     if (this == ModuleKind.workPermit) {
-      return _workPermitOpensEdit(item, userId);
+      return WorkPermitHistory.opensEdit(item, userId);
     }
     if (usesEditViewHistoryAction) {
       final isRead = _historyIsRead(item);
@@ -227,10 +223,10 @@ extension ModuleKindX on ModuleKind {
     };
   }
 
-  /// Area In-charge / other role approval action (not SE edit).
+  /// Area In-charge / EHS / other role approval action (not SE edit).
   bool historyOpensApproval(Map<String, dynamic> item, int userId) {
     if (this == ModuleKind.workPermit) {
-      return WorkPermitHistory.isSiApprovalPending(item, userId);
+      return WorkPermitHistory.opensApproval(item, userId);
     }
     return false;
   }
@@ -238,12 +234,6 @@ extension ModuleKindX on ModuleKind {
   String get approveRoute => '$listRoute/approve';
 
   String approveRouteFor(int id) => '$listRoute/approve/$id';
-
-  static bool _workPermitOpensEdit(Map<String, dynamic> item, int userId) {
-    final seId = int.tryParse(item['seId']?.toString() ?? '') ?? 0;
-    final status = int.tryParse(item['status']?.toString() ?? '') ?? 0;
-    return seId == userId && (status <= 2 || status == 4);
-  }
 
   static int _itemStatusCode(Map<String, dynamic> item) {
     return int.tryParse(item['status']?.toString() ?? '') ?? -1;

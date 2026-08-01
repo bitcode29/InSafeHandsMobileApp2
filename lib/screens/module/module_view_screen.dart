@@ -9,6 +9,7 @@ import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/work_permit_history.dart';
 import 'package:insafehands/widgets/attachment_preview.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
+import 'package:insafehands/widgets/work_permit_attachment_panels.dart';
 import 'package:insafehands/widgets/work_permit_basic_data_card.dart';
 import 'package:intl/intl.dart';
 
@@ -357,67 +358,66 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
           ),
         ],
         const SizedBox(height: 12),
-        _sectionCard(
-          title: 'Attachments',
-          child: Column(
-            children: [
-              _mediaBlock(
-                'Photo / Attachment',
-                _firstMedia(item, AttachmentMedia.commonKeys),
-              ),
-              const SizedBox(height: 12),
-              _mediaBlock(
-                'Initials',
-                _firstMedia(
-                  item,
-                  const [
-                    'seSignature',
-                    'issuedSignature',
-                    'signature',
-                  ],
+        if (kind == ModuleKind.workPermit)
+          WorkPermitAttachmentPanels(permit: item)
+        else
+          _sectionCard(
+            title: 'Attachments',
+            child: Column(
+              children: [
+                _mediaBlock(
+                  'Photo / Attachment',
+                  _firstMedia(item, AttachmentMedia.commonKeys),
                 ),
-                emptyText: 'No initials',
-              ),
-              if (kind == ModuleKind.workPermit ||
-                  _hasMedia(item['subContractorAttach'])) ...[
                 const SizedBox(height: 12),
                 _mediaBlock(
-                  'Subcontractor attachment',
-                  AttachmentMedia.resolveValue(item['subContractorAttach']),
-                ),
-              ],
-              if (kind == ModuleKind.workPermit ||
-                  _hasMedia(item['siImage'])) ...[
-                const SizedBox(height: 12),
-                _mediaBlock(
-                  'Area Incharge attachment',
-                  AttachmentMedia.resolveValue(item['siImage']),
-                ),
-              ],
-              if (kind == ModuleKind.workPermit ||
-                  _hasMedia(item['actionAttach'])) ...[
-                const SizedBox(height: 12),
-                _mediaBlock(
-                  'Action attachment',
-                  AttachmentMedia.resolveValue(item['actionAttach']),
-                ),
-              ],
-              if (kind == ModuleKind.workPermit ||
-                  _hasMedia(item['siSignature']) ||
-                  _hasMedia(item['approvedSignature'])) ...[
-                const SizedBox(height: 12),
-                _mediaBlock(
-                  'Approval initials',
+                  'Initials',
                   _firstMedia(
                     item,
-                    const ['siSignature', 'approvedSignature'],
+                    const [
+                      'seSignature',
+                      'issuedSignature',
+                      'signature',
+                    ],
                   ),
                   emptyText: 'No initials',
                 ),
+                if (_hasMedia(item['subContractorAttach'])) ...[
+                  const SizedBox(height: 12),
+                  _mediaBlock(
+                    'Subcontractor attachment',
+                    AttachmentMedia.resolveValue(item['subContractorAttach']),
+                  ),
+                ],
+                if (_hasMedia(item['siImage'])) ...[
+                  const SizedBox(height: 12),
+                  _mediaBlock(
+                    'Area Incharge attachment',
+                    AttachmentMedia.resolveValue(item['siImage']),
+                  ),
+                ],
+                if (_hasMedia(item['actionAttach'])) ...[
+                  const SizedBox(height: 12),
+                  _mediaBlock(
+                    'Action attachment',
+                    AttachmentMedia.resolveValue(item['actionAttach']),
+                  ),
+                ],
+                if (_hasMedia(item['siSignature']) ||
+                    _hasMedia(item['approvedSignature'])) ...[
+                  const SizedBox(height: 12),
+                  _mediaBlock(
+                    'Approval initials',
+                    _firstMedia(
+                      item,
+                      const ['siSignature', 'approvedSignature'],
+                    ),
+                    emptyText: 'No initials',
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
       ],
     );
   }
