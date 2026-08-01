@@ -11,11 +11,13 @@ class WorkPermitHistoryCard extends StatelessWidget {
     required this.item,
     required this.actionLabel,
     this.onAction,
+    this.onDelete,
   });
 
   final Map<String, dynamic> item;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -47,11 +49,34 @@ class WorkPermitHistoryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            WorkPermitHistory.permitTitle(item),
-            style: AppTypography.cardTitleStyle(
-              color: AppColors.brandBlue,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  WorkPermitHistory.permitTitle(item),
+                  style: AppTypography.cardTitleStyle(
+                    color: AppColors.brandBlue,
+                  ),
+                ),
+              ),
+              if (onDelete != null)
+                IconButton(
+                  onPressed: onDelete,
+                  tooltip: 'Delete',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: AppColors.danger,
+                    size: 22,
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
           Row(

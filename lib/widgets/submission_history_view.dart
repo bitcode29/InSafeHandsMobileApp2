@@ -9,6 +9,8 @@ import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/submission_history_refresh.dart';
+import 'package:insafehands/widgets/app_confirm_dialog.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:insafehands/widgets/module_icon_strip.dart';
 import 'package:insafehands/widgets/work_permit_history_card.dart';
 import 'package:intl/intl.dart';
@@ -242,6 +244,53 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
     await _load(reset: true);
   }
 
+  Future<void> _onDelete(Map<String, dynamic> item) async {
+    final user = context.read<AuthProvider>().user;
+    if (user == null) return;
+    if (!_selected.canDeleteHistory(item, user.id)) return;
+
+    final recordId = int.tryParse(item['id']?.toString() ?? '') ?? 0;
+    if (recordId <= 0) return;
+
+    final confirmed = await AppConfirmDialog.show(
+      context,
+      title: 'Delete ${_selected.title}?',
+      message:
+          'Record #$recordId will be permanently deleted. This cannot be undone.',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      icon: Icons.delete_outline_rounded,
+      danger: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    try {
+      final result = await _api.deleteModule(
+        apiBase: _selected.apiBase,
+        id: recordId,
+      );
+      if (!mounted) return;
+      if (result.isSuccess) {
+        AppSnack.success(context, '${_selected.title} has been deleted.');
+        _cache.clear();
+        await _load(reset: true);
+      } else {
+        AppSnack.error(
+          context,
+          result.message ?? 'Unable to delete record',
+          title: 'Delete failed',
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      AppSnack.error(
+        context,
+        'Network error. Please try again.',
+        title: 'Connection',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final userId = context.watch<AuthProvider>().user?.id;
@@ -342,6 +391,8 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                               final actionLabel = userId == null
                                   ? null
                                   : _selected.historyActionLabel(item, userId);
+                              final canDelete = userId != null &&
+                                  _selected.canDeleteHistory(item, userId);
                               if (_selected == ModuleKind.workPermit) {
                                 return WorkPermitHistoryCard(
                                   item: item,
@@ -349,6 +400,8 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                   onAction: actionLabel == null
                                       ? null
                                       : () => _onHistoryAction(item),
+                                  onDelete:
+                                      canDelete ? () => _onDelete(item) : null,
                                 );
                               }
                               return _SubmissionCard(
@@ -361,7 +414,12 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                             true
                                         ? item['company'].toString()
                                         : '-')
-                                    : (item['location']?.toString() ?? '-'),
+                                    : _selected == ModuleKind.fieldService
+                                        ? (item['siteName']?.toString().trim().isNotEmpty ==
+                                                true
+                                            ? item['siteName'].toString()
+                                            : '-')
+                                        : (item['location']?.toString() ?? '-'),
                                 locationIcon: _selected == ModuleKind.toolboxTalk
                                     ? Icons.apartment_outlined
                                     : Icons.location_on_outlined,
@@ -390,6 +448,8 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                 onAction: actionLabel == null
                                     ? null
                                     : () => _onHistoryAction(item),
+                                onDelete:
+                                    canDelete ? () => _onDelete(item) : null,
                               );
                             },
                           ),
@@ -414,6 +474,7 @@ class _SubmissionCard extends StatelessWidget {
     this.status,
     this.actionLabel,
     this.onAction,
+    this.onDelete,
   });
 
   final String title;
@@ -428,6 +489,7 @@ class _SubmissionCard extends StatelessWidget {
   final String? status;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -487,6 +549,24 @@ class _SubmissionCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onDelete != null) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: onDelete,
+                  tooltip: 'Delete',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: AppColors.danger,
+                    size: 22,
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 12),

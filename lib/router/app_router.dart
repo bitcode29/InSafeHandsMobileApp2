@@ -4,6 +4,7 @@ import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/screens/checklist/checklist_screen.dart';
 import 'package:insafehands/screens/dashboard/dashboard_screen.dart';
+import 'package:insafehands/screens/field_service/create_field_service_screen.dart';
 import 'package:insafehands/screens/home/home_shell.dart';
 import 'package:insafehands/screens/incident/incident_screen.dart';
 import 'package:insafehands/screens/inspection/approve_inspection_screen.dart';
@@ -50,6 +51,11 @@ GoRoute _moduleRoutes(ModuleKind kind) {
           if (kind == ModuleKind.walkAndTalk) {
             return NoTransitionPage(
               child: CreateWalkAndTalkScreen(initialItem: initialItem),
+            );
+          }
+          if (kind == ModuleKind.fieldService) {
+            return NoTransitionPage(
+              child: CreateFieldServiceScreen(initialItem: initialItem),
             );
           }
           return NoTransitionPage(

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_theme.dart';
@@ -83,6 +85,11 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
         return;
       }
 
+      record = _mergeMissingFields(record, widget.initialItem);
+      if (widget.kind == ModuleKind.fieldService) {
+        record = await _ensureFieldServiceCheckpoints(record);
+      }
+
       var groups = <PrecautionGroup>[];
       if (widget.kind == ModuleKind.workPermit) {
         groups = await _loadPrecautions(record);
@@ -162,6 +169,120 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Prefer API record, but keep list/extra fields when GetById omits them.
+  Map<String, dynamic> _mergeMissingFields(
+    Map<String, dynamic> record,
+    Map<String, dynamic>? initial,
+  ) {
+    if (initial == null) return record;
+    final merged = Map<String, dynamic>.from(record);
+
+    bool isBlank(dynamic value) {
+      if (value == null) return true;
+      if (value is String) return value.trim().isEmpty;
+      if (value is List) return value.isEmpty;
+      return false;
+    }
+
+    for (final key in const [
+      'checkListMaps',
+      'CheckListMaps',
+      'issuedImage',
+      'issuedImages',
+      'issuedSignature',
+      'activityGroupName',
+      'activityName',
+      'siteName',
+      'lineManagerName',
+      'observationAction',
+    ]) {
+      if (isBlank(merged[key]) && !isBlank(initial[key])) {
+        merged[key] = initial[key];
+      }
+    }
+    return merged;
+  }
+
+  Future<Map<String, dynamic>> _ensureFieldServiceCheckpoints(
+    Map<String, dynamic> record,
+  ) async {
+    final saved = _normalizeFieldServiceMaps(
+      record['checkListMaps'] ??
+          record['CheckListMaps'] ??
+          record['checklistMaps'],
+    );
+
+    List<Map<String, dynamic>> master = const [];
+    try {
+      final result = await _api.getCheckLists();
+      master = result.data ?? const [];
+    } catch (_) {}
+
+    // Merge like MobileWeb show-field-service-employee: master text + saved status/remark.
+    if (master.isNotEmpty) {
+      final byCheckListId = <int, Map<String, dynamic>>{};
+      for (final row in saved) {
+        final id = ProjectUsers.asInt(
+          row['checkListId'] ?? row['CheckListId'] ?? row['checklistId'],
+        );
+        if (id > 0) byCheckListId[id] = row;
+      }
+      final maps = <Map<String, dynamic>>[];
+      for (var i = 0; i < master.length; i++) {
+        final row = master[i];
+        final checkListId =
+            ProjectUsers.asInt(row['id'] ?? row['checkListId']);
+        if (checkListId <= 0) continue;
+        final point = row['checkPoint']?.toString().trim() ?? '';
+        if (point.isEmpty) continue;
+        final match = byCheckListId[checkListId] ??
+            (i < saved.length ? saved[i] : null);
+        maps.add({
+          'id': ProjectUsers.asInt(match?['id']),
+          'checkListId': checkListId,
+          'checkPoint': (match?['checkPoint']?.toString().trim().isNotEmpty ==
+                  true)
+              ? match!['checkPoint'].toString()
+              : point,
+          'serviceId': ProjectUsers.asInt(match?['serviceId'] ?? record['id']),
+          'status': match == null
+              ? 0
+              : ProjectUsers.asInt(match['status'] ?? match['Status']),
+          'remark': (match?['remark'] ??
+                      match?['Remark'] ??
+                      match?['remarks'] ??
+                      '')
+                  .toString(),
+        });
+      }
+      if (maps.isNotEmpty) {
+        return Map<String, dynamic>.from(record)..['checkListMaps'] = maps;
+      }
+    }
+
+    // Fallback: saved rows may already include checkPoint text.
+    if (saved.isNotEmpty) {
+      return Map<String, dynamic>.from(record)..['checkListMaps'] = saved;
+    }
+    return record;
+  }
+
+  List<Map<String, dynamic>> _normalizeFieldServiceMaps(dynamic raw) {
+    var maps = raw;
+    if (maps is String && maps.trim().isNotEmpty) {
+      try {
+        maps = jsonDecode(maps);
+      } catch (_) {
+        return const [];
+      }
+    }
+    if (maps is! List) return const [];
+    return maps
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   @override

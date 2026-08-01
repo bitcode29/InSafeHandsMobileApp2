@@ -106,22 +106,28 @@ class AttachmentPreview extends StatelessWidget {
   }
 
   Widget _unavailable() {
-    return Row(
-      children: [
-        Icon(
-          Icons.image_not_supported_outlined,
-          size: 18,
-          color: Colors.grey.shade600,
+    return SizedBox(
+      height: height,
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.image_not_supported_outlined,
+              size: 36,
+              color: Colors.grey.shade500,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              emptyText,
+              style: TextStyle(
+                color: Colors.grey.shade700,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Text(
-          emptyText,
-          style: TextStyle(
-            color: Colors.grey.shade700,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

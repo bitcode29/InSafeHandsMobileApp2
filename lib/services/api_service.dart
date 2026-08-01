@@ -338,6 +338,15 @@ class ApiService {
     return _listResponse(response);
   }
 
+  /// Field Service checkpoints master — MobileWeb `CheckList`.
+  Future<ApiResponse<List<Map<String, dynamic>>>> getCheckLists() async {
+    final response = await _client.get(
+      _uri(AppConfig.checkListUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
   Future<ApiResponse<dynamic>> createModule({
     required String apiBase,
     required Map<String, dynamic> payload,
@@ -361,6 +370,18 @@ class ApiService {
       body: jsonEncode(payload),
     );
 
+    return _mutationResponse(response);
+  }
+
+  /// Delete a module record — MobileWeb `DELETE {apiBase}/{id}`.
+  Future<ApiResponse<dynamic>> deleteModule({
+    required String apiBase,
+    required int id,
+  }) async {
+    final response = await _client.delete(
+      _uri('$apiBase/$id'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
     return _mutationResponse(response);
   }
 
@@ -408,10 +429,14 @@ class ApiService {
       record = Map<String, dynamic>.from(data);
     } else if (body.containsKey('id')) {
       record = Map<String, dynamic>.from(body);
+    } else if (data is List && data.isNotEmpty && data.first is Map) {
+      record = Map<String, dynamic>.from(data.first as Map);
     }
 
+    // Prefer HTTP 200 when body omits status (common for GetById).
+    final ok = status == 200 || response.statusCode == 200;
     return ApiResponse(
-      status: status,
+      status: ok && record != null ? 200 : status,
       message: body['message']?.toString(),
       data: record,
     );

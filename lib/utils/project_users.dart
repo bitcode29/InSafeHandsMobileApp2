@@ -118,6 +118,7 @@ class Base64Image {
       if (raw.contains(',')) {
         raw = raw.split(',').last;
       }
+      raw = raw.replaceAll(RegExp(r'\s+'), '');
       return base64Decode(raw);
     } catch (_) {
       return null;

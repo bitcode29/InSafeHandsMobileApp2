@@ -146,7 +146,8 @@ extension ModuleKindX on ModuleKind {
       this == ModuleKind.workPermit ||
       this == ModuleKind.inspection ||
       this == ModuleKind.nearMiss ||
-      this == ModuleKind.toolboxTalk;
+      this == ModuleKind.toolboxTalk ||
+      this == ModuleKind.fieldService;
 
   /// Compact label under top icons (Auth0App style).
   String get shortName => switch (this) {
@@ -268,19 +269,15 @@ extension ModuleKindX on ModuleKind {
     int userId,
   ) {
     final status = _itemStatusCode(item);
-    final issuedBy = int.tryParse(item['issuedBy']?.toString() ?? '') ?? 0;
-
-    if (issuedBy == userId && status == 0) return 'Edit';
+    // List is view-only — no Edit CTA (create wizard remains for Create New).
     if (status == 3) return 'Rejected';
-    if (status == 1 || status == 0) return 'Pending For Approval';
     if (status == 2) return 'Approved';
+    if (status == 1) return 'Pending For Approval';
     return 'View';
   }
 
   static bool _fieldServiceOpensEdit(Map<String, dynamic> item, int userId) {
-    final status = _itemStatusCode(item);
-    final issuedBy = int.tryParse(item['issuedBy']?.toString() ?? '') ?? 0;
-    return issuedBy == userId && (status == 0 || status == 3);
+    return false;
   }
 
   static String _safetyImprovementActionLabel(
@@ -374,6 +371,27 @@ extension ModuleKindX on ModuleKind {
     return int.tryParse(issuedBy?.toString() ?? '') ?? 0;
   }
 
+  /// Creator id used for delete permission (MobileWeb history delete rules).
+  int historyCreatorId(Map<String, dynamic> item) {
+    return switch (this) {
+      ModuleKind.suggestion || ModuleKind.nearMiss =>
+        ProjectUsers.asInt(item['issuedId'] ?? item['issuedBy']),
+      ModuleKind.safetyImprovement =>
+        ProjectUsers.asInt(item['assuedUserId'] ?? item['issuedBy']),
+      ModuleKind.workPermit => ProjectUsers.asInt(
+          item['issuedBy'] ?? item['seId'] ?? item['closerId'],
+        ),
+      _ => ProjectUsers.asInt(item['issuedBy'] ?? item['issuedId']),
+    };
+  }
+
+  /// Only the record creator can delete from submission history.
+  bool canDeleteHistory(Map<String, dynamic> item, int userId) {
+    if (userId <= 0) return false;
+    final creatorId = historyCreatorId(item);
+    return creatorId > 0 && creatorId == userId;
+  }
+
   /// Full history list path for [userId].
   String historyPath(int userId) => switch (this) {
         ModuleKind.suggestion => 'Suggestion/GetByUser/$userId/0',
@@ -403,7 +421,7 @@ extension ModuleKindX on ModuleKind {
         ModuleKind.toolboxTalk => 'Topic / Description',
         ModuleKind.workPermit => 'Work Description',
         ModuleKind.walkAndTalk => 'Observation',
-        ModuleKind.fieldService => 'Description',
+        ModuleKind.fieldService => 'Site Name',
         ModuleKind.safetyImprovement => 'Safety Issue',
         ModuleKind.nearMiss => 'Incident Description',
         ModuleKind.inspection => 'Observation',
@@ -414,7 +432,7 @@ extension ModuleKindX on ModuleKind {
         ModuleKind.toolboxTalk => 'Key Points',
         ModuleKind.workPermit => 'Company / Notes',
         ModuleKind.walkAndTalk => 'Action Taken',
-        ModuleKind.fieldService => 'Remarks',
+        ModuleKind.fieldService => 'Line Manager',
         ModuleKind.safetyImprovement => 'Recommended Action',
         ModuleKind.nearMiss => 'Immediate Action',
         ModuleKind.inspection => 'Action Required',
@@ -426,7 +444,7 @@ extension ModuleKindX on ModuleKind {
           item['description']?.toString() ?? item['topic']?.toString() ?? '',
         ModuleKind.walkAndTalk => item['observation']?.toString() ?? '',
         ModuleKind.workPermit => item['description']?.toString() ?? '',
-        ModuleKind.fieldService => item['description']?.toString() ?? '',
+        ModuleKind.fieldService => item['siteName']?.toString() ?? '',
         ModuleKind.safetyImprovement => item['description']?.toString() ?? '',
         ModuleKind.nearMiss => () {
           for (final key in ['description', 'issue', 'concern']) {
@@ -443,7 +461,7 @@ extension ModuleKindX on ModuleKind {
         ModuleKind.toolboxTalk => item['remarks']?.toString() ?? '',
         ModuleKind.walkAndTalk => item['action']?.toString() ?? '',
         ModuleKind.workPermit => item['company']?.toString() ?? '',
-        ModuleKind.fieldService => item['remarks']?.toString() ?? '',
+        ModuleKind.fieldService => item['lineManagerName']?.toString() ?? '',
         ModuleKind.safetyImprovement => item['improvement']?.toString() ?? '',
         ModuleKind.nearMiss => () {
           for (final key in ['action', 'improvement']) {
@@ -655,6 +673,24 @@ extension ModuleKindX on ModuleKind {
             return '-';
           }(),
         ),
+      ],
+      ModuleKind.fieldService => [
+        MapEntry('Status', () {
+          final s = ProjectUsers.asInt(item['status']);
+          return switch (s) {
+            0 => 'New',
+            1 => 'Pending',
+            2 => 'Approved',
+            3 => 'Rejected',
+            _ => read('status'),
+          };
+        }()),
+        MapEntry('Time', read('time')),
+        MapEntry('Site Name', read('siteName')),
+        MapEntry('Checklist', read('observationAction')),
+        MapEntry('Activity group', read('activityGroupName')),
+        MapEntry('Activity', read('activityName')),
+        MapEntry('Line Manager', read('lineManagerName')),
       ],
       _ => [
         MapEntry(primaryFieldLabel, primaryValueFromItem(item)),

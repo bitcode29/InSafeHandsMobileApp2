@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
@@ -245,6 +247,10 @@ class ModuleRichDetailBody extends StatelessWidget {
             ),
           ),
         ],
+        if (kind == ModuleKind.fieldService) ...[
+          const SizedBox(height: 12),
+          _fieldServiceCheckPoints(item),
+        ],
         const SizedBox(height: 12),
         if (kind == ModuleKind.workPermit)
           WorkPermitAttachmentPanels(permit: item)
@@ -262,6 +268,40 @@ class ModuleRichDetailBody extends StatelessWidget {
                 ],
               ),
               emptyText: 'No initials',
+            ),
+          )
+        else if (kind == ModuleKind.fieldService)
+          _sectionCard(
+            title: 'Attachments',
+            child: Column(
+              children: [
+                _mediaBlock(
+                  'Attachment',
+                  _firstMedia(
+                    item,
+                    const [
+                      'issuedImage',
+                      'issuedImages',
+                      'attach',
+                      'images',
+                      'seImage',
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _mediaBlock(
+                  'Initial',
+                  _firstMedia(
+                    item,
+                    const [
+                      'issuedSignature',
+                      'seSignature',
+                      'signature',
+                    ],
+                  ),
+                  emptyText: 'No initials',
+                ),
+              ],
             ),
           )
         else
@@ -710,6 +750,150 @@ class ModuleRichDetailBody extends StatelessWidget {
               weight: FontWeight.w800,
             ).copyWith(fontSize: 13),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fieldServiceCheckPoints(Map<String, dynamic> item) {
+    final rows = _fieldServiceCheckRows(item);
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return _sectionCard(
+      title: 'Check Points',
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            _fieldServiceCheckRow(index: i, row: rows[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _fieldServiceCheckRows(Map<String, dynamic> item) {
+    dynamic maps = item['checkListMaps'] ??
+        item['CheckListMaps'] ??
+        item['checklistMaps'] ??
+        item['checkLists'];
+
+    if (maps is String && maps.trim().isNotEmpty) {
+      try {
+        maps = jsonDecode(maps);
+      } catch (_) {}
+    }
+    if (maps is! List) return const [];
+
+    return maps
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((e) {
+          final point = (e['checkPoint'] ?? e['CheckPoint'] ?? e['name'])
+              ?.toString()
+              .trim();
+          return point != null && point.isNotEmpty;
+        })
+        .toList();
+  }
+
+  Widget _fieldServiceCheckRow({
+    required int index,
+    required Map<String, dynamic> row,
+  }) {
+    final status = ProjectUsers.asInt(row['status'] ?? row['Status']);
+    final remark =
+        (row['remark'] ?? row['Remark'] ?? row['remarks'])?.toString().trim() ??
+            '';
+    final point =
+        (row['checkPoint'] ?? row['CheckPoint'] ?? row['name'])?.toString() ??
+            '';
+
+    Widget choice(String label, Color color, bool selected) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: color, width: 2),
+              color: selected ? color : Colors.transparent,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.brandBlue.withValues(alpha: 0.08),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${index + 1}. $point',
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              choice('Yes', const Color(0xFF2E7D32), status == 1),
+              choice('No', AppColors.danger, status == 2),
+              choice('N/A', AppColors.brandBlack, status != 1 && status != 2),
+            ],
+          ),
+          if (remark.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Remark',
+              style: TextStyle(
+                color: Colors.grey.shade600,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.cream.withValues(alpha: 0.8),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.brandBlue.withValues(alpha: 0.06),
+                ),
+              ),
+              child: Text(
+                remark,
+                style: TextStyle(
+                  color: Colors.grey.shade900,
+                  height: 1.35,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
