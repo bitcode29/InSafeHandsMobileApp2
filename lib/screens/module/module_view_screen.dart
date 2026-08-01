@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
+import 'package:insafehands/models/checklist_constants.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/models/work_permit_form_state.dart';
 import 'package:insafehands/services/api_service.dart';
@@ -35,6 +36,7 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
   final _dateFormat = DateFormat('MMM d, yyyy');
   Map<String, dynamic>? _item;
   List<PrecautionGroup> _precautionGroups = [];
+  List<Map<String, dynamic>> _toolboxTalkTypes = [];
   bool _loading = true;
   String? _error;
 
@@ -93,10 +95,16 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
         groups = await _loadPrecautions(record);
       }
 
+      var talkTypes = <Map<String, dynamic>>[];
+      if (widget.kind == ModuleKind.toolboxTalk) {
+        talkTypes = await _loadToolboxTalkTypes();
+      }
+
       if (!mounted) return;
       setState(() {
         _item = record;
         _precautionGroups = groups;
+        _toolboxTalkTypes = talkTypes;
         _loading = false;
       });
     } catch (_) {
@@ -105,10 +113,14 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
         final groups = widget.kind == ModuleKind.workPermit
             ? await _loadPrecautions(widget.initialItem!)
             : <PrecautionGroup>[];
+        final talkTypes = widget.kind == ModuleKind.toolboxTalk
+            ? await _loadToolboxTalkTypes()
+            : <Map<String, dynamic>>[];
         if (!mounted) return;
         setState(() {
           _item = widget.initialItem;
           _precautionGroups = groups;
+          _toolboxTalkTypes = talkTypes;
           _loading = false;
         });
         return;
@@ -147,6 +159,29 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
           ? WorkPermitFormState.groupsFromExistingMaps(maps)
           : const [];
     }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadToolboxTalkTypes() async {
+    try {
+      final result = await _api.getToolboxTalkTypes();
+      final rows = result.data ?? const <Map<String, dynamic>>[];
+      return rows.reversed.toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  List<Map<String, dynamic>> _toolboxTalkTypesFor(Map<String, dynamic> item) {
+    final talkType = ProjectUsers.asInt(item['talkType']);
+    final talkTypeRaw = item['talkType']?.toString().trim() ?? '';
+    if (talkType <= 0 && talkTypeRaw.isEmpty) return const [];
+
+    return _toolboxTalkTypes.where((row) {
+      final rowType = ProjectUsers.asInt(row['talkType']);
+      if (talkType > 0 && rowType == talkType) return true;
+      final rowRaw = row['talkType']?.toString().trim() ?? '';
+      return talkTypeRaw.isNotEmpty && rowRaw == talkTypeRaw;
+    }).toList();
   }
 
   String _text(dynamic value) {
@@ -196,7 +231,9 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
         key.contains('initiated')) {
       return Icons.person_outline;
     }
-    if (key.contains('checklist') || key.contains('inspection type')) {
+    if (key.contains('checklist') ||
+        key.contains('inspection type') ||
+        key == 'type') {
       return Icons.checklist_outlined;
     }
     if (key.contains('subcontractor') || key.contains('company')) {
@@ -261,6 +298,7 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
       'ID',
       'Location',
       'Project',
+      'Type',
       'Initiated for',
       'Initiated for Area Incharge',
       'Initiated for Ehs Incharge',
@@ -279,14 +317,16 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
               f.key != 'Date' &&
               f.key != 'Time' &&
               f.key != 'Location' &&
-              f.key != 'Project',
+              f.key != 'Project' &&
+              !(kind == ModuleKind.toolboxTalk && f.key == 'Type'),
         )
         .toList();
     final details =
         fields.where((f) => !overviewKeys.contains(f.key)).toList();
     final riskFields = details.where((f) => _isRiskField(f.key)).toList();
-    final otherDetails =
-        details.where((f) => !_isRiskField(f.key)).toList();
+    final otherDetails = details
+        .where((f) => !_isRiskField(f.key))
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -299,6 +339,15 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
           time: time,
           location: _text(item['location']),
           project: _text(item['projectName']),
+          toolboxType: kind == ModuleKind.toolboxTalk
+              ? ChecklistConstants.labelForValue(
+                  ChecklistConstants.toolboxTalkChecklists,
+                  ProjectUsers.asInt(item['talkType']),
+                )
+              : null,
+          group: kind == ModuleKind.toolboxTalk
+              ? _text(item['activityGroupName'])
+              : null,
         ),
         if (overview.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -347,6 +396,10 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
             recordId: widget.recordId,
           ),
         ],
+        if (kind == ModuleKind.toolboxTalk) ...[
+          const SizedBox(height: 12),
+          _toolboxTalkTypeSections(item),
+        ],
         if (riskFields.isNotEmpty) ...[
           const SizedBox(height: 12),
           _sectionCard(
@@ -364,6 +417,22 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
         const SizedBox(height: 12),
         if (kind == ModuleKind.workPermit)
           WorkPermitAttachmentPanels(permit: item)
+        else if (kind == ModuleKind.toolboxTalk)
+          _sectionCard(
+            title: 'Attachments',
+            child: _mediaBlock(
+              'Initials',
+              _firstMedia(
+                item,
+                const [
+                  'issuedSignature',
+                  'seSignature',
+                  'signature',
+                ],
+              ),
+              emptyText: 'No initials',
+            ),
+          )
         else
           _sectionCard(
             title: 'Attachments',
@@ -426,6 +495,89 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
     );
   }
 
+  Widget _toolboxTalkTypeSections(Map<String, dynamic> item) {
+    final sections = _toolboxTalkTypesFor(item);
+    if (sections.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      children: [
+        for (var s = 0; s < sections.length; s++) ...[
+          if (s > 0) const SizedBox(height: 12),
+          _toolboxTalkCollapsibleSection(sections[s], initiallyExpanded: true),
+        ],
+      ],
+    );
+  }
+
+  Widget _toolboxTalkCollapsibleSection(
+    Map<String, dynamic> content, {
+    required bool initiallyExpanded,
+  }) {
+    final talks = content['talks'];
+    final items = talks is List
+        ? talks.whereType<Map>().toList()
+        : const <Map>[];
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final title = content['typeName']?.toString().trim();
+    final heading = (title == null || title.isEmpty)
+        ? 'Following precautions need to be taken'
+        : (title.endsWith(':') ? title.substring(0, title.length - 1) : title);
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.brandBlue.withValues(alpha: 0.08),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.brandBlue.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: initiallyExpanded,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          iconColor: AppColors.brandBlue,
+          collapsedIconColor: AppColors.brandBlue,
+          title: Text(
+            heading,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              color: AppColors.brandBlack,
+            ),
+          ),
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: i == items.length - 1 ? 0 : 8),
+                  child: Text(
+                    '${i + 1}. ${items[i]['name']?.toString() ?? ''}',
+                    style: TextStyle(
+                      color: Colors.grey.shade800,
+                      height: 1.4,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _heroCard({
     required ModuleKind kind,
     required String id,
@@ -434,8 +586,12 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
     required String time,
     required String location,
     required String project,
+    String? toolboxType,
+    String? group,
   }) {
     final statusColor = _statusColor(status);
+    final typeLabel = toolboxType?.trim() ?? '';
+    final groupLabel = group?.trim() ?? '';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -525,6 +681,10 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
                 _metaPill(Icons.location_on_outlined, location),
               if (project != '-')
                 _metaPill(Icons.apartment_outlined, project),
+              if (typeLabel.isNotEmpty && typeLabel != '-')
+                _metaPill(Icons.checklist_outlined, typeLabel),
+              if (groupLabel.isNotEmpty && groupLabel != '-')
+                _metaPill(Icons.category_outlined, groupLabel),
             ],
           ),
         ],

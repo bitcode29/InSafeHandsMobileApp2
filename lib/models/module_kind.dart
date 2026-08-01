@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/models/checklist_constants.dart';
+import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/work_permit_history.dart';
 
 /// Checklist / incident / inspection modules that support Create New.
@@ -144,7 +145,8 @@ extension ModuleKindX on ModuleKind {
       this == ModuleKind.walkAndTalk ||
       this == ModuleKind.workPermit ||
       this == ModuleKind.inspection ||
-      this == ModuleKind.nearMiss;
+      this == ModuleKind.nearMiss ||
+      this == ModuleKind.toolboxTalk;
 
   /// Compact label under top icons (Auth0App style).
   String get shortName => switch (this) {
@@ -506,11 +508,38 @@ extension ModuleKindX on ModuleKind {
             'createdBy',
           ]),
         ),
+      ] else if (this == ModuleKind.toolboxTalk) ...[
+        MapEntry(
+          'Type',
+          ChecklistConstants.labelForValue(
+            ChecklistConstants.toolboxTalkChecklists,
+            ProjectUsers.asInt(item['talkType']),
+          ),
+        ),
+        MapEntry(
+          'Initiated for',
+          firstNonEmpty(const [
+            'assignUserName',
+            'assignToName',
+            'supervisorName',
+          ]),
+        ),
+        MapEntry(
+          'Initiated by',
+          firstNonEmpty(const [
+            'issuedUserName',
+            'issuedName',
+            'assuedUserName',
+            'createdBy',
+            'seName',
+          ]),
+        ),
       ] else ...[
         MapEntry('Initiated for', initiatedForLabel(item)),
         MapEntry(
           'Initiated by',
           firstNonEmpty(const [
+            'issuedUserName',
             'issuedName',
             'assuedUserName',
             'createdBy',
@@ -533,22 +562,12 @@ extension ModuleKindX on ModuleKind {
       ModuleKind.toolboxTalk => [
         MapEntry('Activity group', read('activityGroupName')),
         MapEntry('Activity', read('activityName')),
-        MapEntry(
-          'Checklist',
-          ChecklistConstants.labelForValue(
-            ChecklistConstants.toolboxTalkChecklists,
-            item['talkType'],
-          ),
-        ),
         MapEntry('Work permit no.', read('workPermitNo')),
         MapEntry('Company', read('company')),
         MapEntry('Contractor', read('contractorName')),
         MapEntry('Supervisor', read('supervisorName')),
         MapEntry('Work date', read('workDate')),
         MapEntry('Work time', read('workTime')),
-        MapEntry('Topic', read('topic')),
-        MapEntry('Description', read('description')),
-        MapEntry('Key points', read('remarks')),
       ],
       ModuleKind.walkAndTalk => [
         MapEntry('Activity group', read('activityGroupName')),

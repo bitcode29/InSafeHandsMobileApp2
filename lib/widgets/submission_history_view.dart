@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_layout.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
+import 'package:insafehands/models/checklist_constants.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
+import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/submission_history_refresh.dart';
 import 'package:insafehands/widgets/module_icon_strip.dart';
 import 'package:insafehands/widgets/work_permit_history_card.dart';
@@ -354,12 +356,33 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                 icon: _selected.icon,
                                 id: item['id']?.toString() ?? '-',
                                 date: _dateLabel(item),
-                                location: item['location']?.toString() ?? '-',
+                                location: _selected == ModuleKind.toolboxTalk
+                                    ? (item['company']?.toString().trim().isNotEmpty ==
+                                            true
+                                        ? item['company'].toString()
+                                        : '-')
+                                    : (item['location']?.toString() ?? '-'),
+                                locationIcon: _selected == ModuleKind.toolboxTalk
+                                    ? Icons.apartment_outlined
+                                    : Icons.location_on_outlined,
+                                typeLabel: _selected == ModuleKind.toolboxTalk
+                                    ? ChecklistConstants.labelForValue(
+                                        ChecklistConstants.toolboxTalkChecklists,
+                                        ProjectUsers.asInt(item['talkType']),
+                                      )
+                                    : null,
                                 initiatedFor: _selected.initiatedForLabel(item),
-                                initiatedBy: item['issuedName']?.toString() ??
-                                    item['assuedUserName']?.toString() ??
-                                    item['createdBy']?.toString() ??
-                                    '-',
+                                initiatedBy: _selected == ModuleKind.toolboxTalk
+                                    ? (item['issuedUserName']?.toString().trim().isNotEmpty ==
+                                            true
+                                        ? item['issuedUserName'].toString()
+                                        : item['issuedName']?.toString() ??
+                                            item['assuedUserName']?.toString() ??
+                                            '-')
+                                    : (item['issuedName']?.toString() ??
+                                        item['assuedUserName']?.toString() ??
+                                        item['createdBy']?.toString() ??
+                                        '-'),
                                 status: actionLabel == null
                                     ? _selected.historyStatusLabel(item)
                                     : null,
@@ -386,6 +409,8 @@ class _SubmissionCard extends StatelessWidget {
     required this.location,
     required this.initiatedFor,
     required this.initiatedBy,
+    this.locationIcon = Icons.location_on_outlined,
+    this.typeLabel,
     this.status,
     this.actionLabel,
     this.onAction,
@@ -396,6 +421,8 @@ class _SubmissionCard extends StatelessWidget {
   final String id;
   final String date;
   final String location;
+  final IconData locationIcon;
+  final String? typeLabel;
   final String initiatedFor;
   final String initiatedBy;
   final String? status;
@@ -464,7 +491,11 @@ class _SubmissionCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _metaRow(Icons.calendar_today_outlined, date),
-          _metaRow(Icons.location_on_outlined, location),
+          if (typeLabel != null &&
+              typeLabel!.trim().isNotEmpty &&
+              typeLabel != '0')
+            _metaRow(Icons.checklist_outlined, typeLabel!),
+          _metaRow(locationIcon, location),
           _metaRow(Icons.person_outline, 'Initiated for: $initiatedFor'),
           _metaRow(Icons.verified_user_outlined, 'Initiated By: $initiatedBy'),
           const SizedBox(height: 12),

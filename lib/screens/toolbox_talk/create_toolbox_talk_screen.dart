@@ -156,13 +156,12 @@ class _CreateToolboxTalkScreenState extends State<CreateToolboxTalkScreen> {
     return users;
   }
 
-  Map<String, dynamic>? _talkTypeContent() {
-    for (final item in _talkTypes) {
-      if (ProjectUsers.asInt(item['talkType']) == _form.talkType) {
-        return item;
-      }
-    }
-    return null;
+  List<Map<String, dynamic>> _talkTypesForSelected() {
+    final talkType = _form.talkType;
+    if (talkType <= 0) return const [];
+    return _talkTypes.where((item) {
+      return ProjectUsers.asInt(item['talkType']) == talkType;
+    }).toList();
   }
 
   void _syncControllers() {
@@ -440,43 +439,75 @@ class _CreateToolboxTalkScreenState extends State<CreateToolboxTalkScreen> {
   }
 
   Widget _buildTalkTypeCard() {
-    final content = _talkTypeContent();
-    if (content == null) return const SizedBox.shrink();
+    final sections = _talkTypesForSelected();
+    if (sections.isEmpty) return const SizedBox.shrink();
 
+    return Column(
+      children: [
+        for (var i = 0; i < sections.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          _buildTalkTypeCollapsible(sections[i], initiallyExpanded: true),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildTalkTypeCollapsible(
+    Map<String, dynamic> content, {
+    required bool initiallyExpanded,
+  }) {
     final talks = content['talks'];
-    final items = talks is List ? talks.whereType<Map>() : const <Map>[];
+    final items = talks is List
+        ? talks.whereType<Map>().toList()
+        : const <Map>[];
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final title = content['typeName']?.toString().trim();
+    final heading = (title == null || title.isEmpty)
+        ? 'Following precautions need to be taken'
+        : (title.endsWith(':') ? title.substring(0, title.length - 1) : title);
 
     return Container(
-      margin: const EdgeInsets.only(top: 8, bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(top: 4, bottom: 4),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.brandBlue.withValues(alpha: 0.12)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${content['typeName'] ?? 'Safety topics'}:',
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: initiallyExpanded,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          iconColor: AppColors.brandBlue,
+          collapsedIconColor: AppColors.brandBlue,
+          title: Text(
+            heading,
             style: const TextStyle(
               fontWeight: FontWeight.w800,
+              fontSize: 15,
               color: AppColors.brandBlack,
             ),
           ),
-          const SizedBox(height: 8),
-          ...items.toList().asMap().entries.map((entry) {
-            final talk = entry.value;
-            final name = talk['name']?.toString() ?? '';
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                '${entry.key + 1}. $name',
-                style: TextStyle(color: Colors.grey.shade800, height: 1.35),
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: i == items.length - 1 ? 0 : 6),
+                  child: Text(
+                    '${i + 1}. ${items[i]['name']?.toString() ?? ''}',
+                    style: TextStyle(
+                      color: Colors.grey.shade800,
+                      height: 1.35,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
               ),
-            );
-          }),
-        ],
+          ],
+        ),
       ),
     );
   }
