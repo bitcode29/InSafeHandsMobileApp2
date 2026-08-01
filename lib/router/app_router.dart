@@ -6,6 +6,7 @@ import 'package:insafehands/screens/checklist/checklist_screen.dart';
 import 'package:insafehands/screens/dashboard/dashboard_screen.dart';
 import 'package:insafehands/screens/home/home_shell.dart';
 import 'package:insafehands/screens/incident/incident_screen.dart';
+import 'package:insafehands/screens/inspection/approve_inspection_screen.dart';
 import 'package:insafehands/screens/inspection/create_inspection_screen.dart';
 import 'package:insafehands/screens/inspection/inspection_screen.dart';
 import 'package:insafehands/screens/module/create_module_screen.dart';
@@ -199,6 +200,21 @@ GoRouter createAppRouter(AuthProvider auth) {
                       : null;
                   return NoTransitionPage(
                     child: CreateInspectionScreen(initialItem: initialItem),
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'approve/:id',
+                pageBuilder: (context, state) {
+                  final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+                  final initialItem = state.extra is Map<String, dynamic>
+                      ? state.extra as Map<String, dynamic>
+                      : null;
+                  return NoTransitionPage(
+                    child: ApproveInspectionScreen(
+                      recordId: id,
+                      initialItem: initialItem,
+                    ),
                   );
                 },
               ),

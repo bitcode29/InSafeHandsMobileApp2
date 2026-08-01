@@ -173,7 +173,6 @@ class InspectionFormState {
         if (riskLevel <= 0) return 'Risk Level is required';
         if (assignTo.trim().isEmpty) return 'Assign To is required';
         if (assignTo == 'SE' && seId <= 0) return 'Site Engineer is required';
-        if (siId <= 0) return 'Area Incharge is required';
       case 4:
         if (issuedImages.trim().isEmpty) return 'Attachment is required';
         if (issuedSignature.trim().isEmpty || issuedSignature == 'abcd') {

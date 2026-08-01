@@ -798,7 +798,7 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
         value: _form.assignTo.isEmpty ? null : _form.assignTo,
         options: const [
           AppSelectOption(value: 'SE', label: 'Site Engineer'),
-          AppSelectOption(value: 'SI', label: 'Site Incharge'),
+          AppSelectOption(value: 'SI', label: 'Area Incharge'),
         ],
         onChanged: (v) => setState(() {
           _form.assignTo = v ?? '';
@@ -831,7 +831,7 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
       AppSelectField<int>(
         key: ValueKey('si_${_form.projectId}'),
         label: 'Area Incharge',
-        required: true,
+        required: false,
         enabled: _form.projectId > 0,
         value: ProjectUsers.dropdownValue(
           _form.siId == 0 ? null : _form.siId,

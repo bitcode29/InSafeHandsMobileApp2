@@ -377,6 +377,19 @@ class ApiService {
     return _mutationResponse(response);
   }
 
+  /// Inspection action / approve / reject — mirrors MobileWeb `Inspection/ChangeStatus`.
+  Future<ApiResponse<dynamic>> changeInspectionStatus({
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _uri('${AppConfig.inspectionUrl}${AppConfig.changeStatusPath}'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode(payload),
+    );
+
+    return _mutationResponse(response);
+  }
+
   /// Fetch a single module record, e.g. `WalkTalkArea/GetById/12`.
   Future<ApiResponse<Map<String, dynamic>>> getModuleById(String path) async {
     final response = await _client.get(

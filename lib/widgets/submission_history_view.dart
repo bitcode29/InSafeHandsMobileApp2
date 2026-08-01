@@ -501,9 +501,7 @@ class _SubmissionCard extends StatelessWidget {
           const SizedBox(height: 12),
           if (actionLabel != null)
             Material(
-              color: actionLabel == 'Edit'
-                  ? AppColors.brandBlue
-                  : const Color(0xFF2E7D32),
+              color: _historyActionColor(actionLabel!),
               borderRadius: BorderRadius.circular(10),
               child: InkWell(
                 onTap: onAction,
@@ -513,9 +511,7 @@ class _SubmissionCard extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
                   child: _centeredActionLabel(
-                    icon: actionLabel == 'Edit'
-                        ? Icons.edit_outlined
-                        : Icons.visibility_outlined,
+                    icon: _historyActionIcon(actionLabel!),
                     label: actionLabel!,
                     labelStyle: AppTypography.labelStyle(
                       color: Colors.white,
@@ -532,21 +528,42 @@ class _SubmissionCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
               decoration: BoxDecoration(
-                color: AppColors.softYellow,
+                color: _historyActionColor(status ?? 'Pending'),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: _centeredActionLabel(
-                icon: Icons.hourglass_bottom,
+                icon: _historyActionIcon(status ?? 'Pending'),
                 label: status ?? 'Pending for Approval',
                 labelStyle: AppTypography.labelStyle(
-                  color: const Color(0xFFC4A000),
+                  color: Colors.white,
                   weight: FontWeight.w800,
                 ).copyWith(fontSize: AppTypography.status),
+                iconColor: Colors.white,
+                chevronColor: Colors.white,
+                showChevron: false,
               ),
             ),
         ],
       ),
     );
+  }
+
+  Color _historyActionColor(String label) {
+    final key = label.toLowerCase();
+    if (key.contains('pending')) return const Color(0xFFE6A800);
+    if (key.contains('approved')) return const Color(0xFF2E7D32);
+    if (key.contains('rejected')) return AppColors.danger;
+    if (key == 'edit' || key.startsWith('raised')) return AppColors.brandBlue;
+    return AppColors.brandBlue;
+  }
+
+  IconData _historyActionIcon(String label) {
+    final key = label.toLowerCase();
+    if (key.contains('pending')) return Icons.hourglass_bottom;
+    if (key.contains('approved')) return Icons.check_circle_outline;
+    if (key.contains('rejected')) return Icons.cancel_outlined;
+    if (key == 'edit' || key.startsWith('raised')) return Icons.edit_outlined;
+    return Icons.visibility_outlined;
   }
 
   Widget _centeredActionLabel({

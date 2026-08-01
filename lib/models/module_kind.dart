@@ -224,6 +224,7 @@ extension ModuleKindX on ModuleKind {
     return switch (this) {
       ModuleKind.fieldService => _fieldServiceOpensEdit(item, userId),
       ModuleKind.safetyImprovement => _safetyImprovementOpensEdit(item, userId),
+      ModuleKind.inspection => _inspectionOpensEdit(item),
       _ => false,
     };
   }
@@ -233,7 +234,21 @@ extension ModuleKindX on ModuleKind {
     if (this == ModuleKind.workPermit) {
       return WorkPermitHistory.opensApproval(item, userId);
     }
+    if (this == ModuleKind.inspection) {
+      return _inspectionOpensAction(item);
+    }
     return false;
+  }
+
+  static bool _inspectionOpensEdit(Map<String, dynamic> item) {
+    final status = _itemStatusText(item);
+    // Rejected returns to edit wizard; New/Pending/Approved use action+readonly view.
+    return status == 'Rejected';
+  }
+
+  static bool _inspectionOpensAction(Map<String, dynamic> item) {
+    final status = _itemStatusText(item);
+    return status == 'New' || status == 'Pending' || status == 'Approved';
   }
 
   String get approveRoute => '$listRoute/approve';
