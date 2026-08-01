@@ -7,6 +7,7 @@ import 'package:insafehands/models/user.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/widgets/app_form_field.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:provider/provider.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -132,18 +133,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _profile = context.read<AuthProvider>().user;
       if (_profile != null) _applyUser(_profile!);
       setState(() => _isEdit = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile saved successfully')),
-      );
+      AppSnack.success(context, 'Profile saved successfully');
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          context.read<AuthProvider>().error ?? 'Unable to save profile',
-        ),
-      ),
+    AppSnack.error(
+      context,
+      context.read<AuthProvider>().error ?? 'Unable to save profile',
+      title: 'Save failed',
     );
   }
 

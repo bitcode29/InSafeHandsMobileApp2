@@ -10,7 +10,9 @@ import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
+import 'package:insafehands/utils/submission_history_refresh.dart';
 import 'package:insafehands/widgets/app_select_field.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
 import 'package:insafehands/widgets/work_permit_stepper.dart';
@@ -191,9 +193,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
       setState(() => _form.issuedImage = dataUrl);
     } on FormatException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      AppSnack.error(context, e.message, title: 'Attachment');
     }
   }
 
@@ -209,7 +209,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
     _syncControllers();
     final error = _form.validateStep(_step);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      AppSnack.error(context, error, title: 'Required');
       return;
     }
     if (_step >= 3) {
@@ -223,7 +223,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
     _syncControllers();
     final error = _form.validateStep(3);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      AppSnack.error(context, error, title: 'Required');
       return;
     }
 
@@ -246,32 +246,29 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
             );
       if (!mounted) return;
       if (result.isSuccess) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isEdit
-                  ? 'Walk & Talk updated successfully'
-                  : 'Walk & Talk submitted successfully',
-            ),
-            backgroundColor: AppColors.brandBlue,
-          ),
+        AppSnack.success(
+          context,
+          isEdit
+              ? 'Walk & Talk updated successfully'
+              : 'Walk & Talk submitted successfully',
         );
-        context.go(ModuleKind.walkAndTalk.postSaveRoute);
+        SubmissionHistoryRefresh.go(
+          context,
+          ModuleKind.walkAndTalk.postSaveRoute,
+        );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.message ?? 'Unable to save Walk & Talk'),
-            backgroundColor: AppColors.danger,
-          ),
+        AppSnack.error(
+          context,
+          result.message ?? 'Unable to save Walk & Talk',
+          title: 'Save failed',
         );
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Network error. Please try again.'),
-          backgroundColor: AppColors.danger,
-        ),
+      AppSnack.error(
+        context,
+        'Network error. Please try again.',
+        title: 'Connection',
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -627,10 +624,10 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
   }) async {
     if (firstDate.isAfter(lastDate)) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Select the previous date first'),
-        ),
+      AppSnack.error(
+        context,
+        'Select the previous date first',
+        title: 'Required',
       );
       return;
     }
@@ -991,10 +988,10 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
             onTap: () {
               final targetStart = _form.targetStartDate;
               if (targetStart == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Select target start date first'),
-                  ),
+                AppSnack.error(
+                  context,
+                  'Select target start date first',
+                  title: 'Required',
                 );
                 return;
               }
@@ -1012,10 +1009,10 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
             onTap: () {
               final targetEnd = _form.targetEndDate;
               if (targetEnd == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Select target end date first'),
-                  ),
+                AppSnack.error(
+                  context,
+                  'Select target end date first',
+                  title: 'Required',
                 );
                 return;
               }

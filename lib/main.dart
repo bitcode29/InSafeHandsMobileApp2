@@ -6,6 +6,7 @@ import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/providers/notification_provider.dart';
 import 'package:insafehands/router/app_router.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:provider/provider.dart';
 
 Future<void> main() async {
@@ -49,6 +50,7 @@ class _InSafeHandsAppState extends State<InSafeHandsApp> {
         title: AppConfig.appName,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
+        scaffoldMessengerKey: AppSnack.messengerKey,
         routerConfig: _router,
         builder: (context, child) {
           // Scale all text to screen width across every page.

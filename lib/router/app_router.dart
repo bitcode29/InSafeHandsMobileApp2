@@ -150,8 +150,9 @@ GoRouter createAppRouter(AuthProvider auth) {
           ),
           GoRoute(
             path: '/home/incident',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: IncidentScreen(),
+            pageBuilder: (context, state) => NoTransitionPage(
+              key: ValueKey(state.uri.toString()),
+              child: const IncidentScreen(),
             ),
             routes: [
               GoRoute(
@@ -185,8 +186,9 @@ GoRouter createAppRouter(AuthProvider auth) {
           ),
           GoRoute(
             path: '/home/inspections',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: InspectionScreen(),
+            pageBuilder: (context, state) => NoTransitionPage(
+              key: ValueKey(state.uri.toString()),
+              child: const InspectionScreen(),
             ),
             routes: [
               GoRoute(

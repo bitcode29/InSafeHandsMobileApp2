@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 
 /// Simple initials pad that exports a base64 PNG data URL.
 class SignaturePadField extends StatefulWidget {
@@ -28,6 +30,7 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
   final List<Offset?> _points = [];
   final GlobalKey _boundaryKey = GlobalKey();
   bool _editing = true;
+  bool _signing = false;
   Uint8List? _previewBytes;
 
   @override
@@ -57,12 +60,11 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
       setState(() {
         _previewBytes = byteData.buffer.asUint8List();
         _editing = false;
+        _signing = false;
       });
     } on FormatException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      AppSnack.error(context, e.message, title: 'Initials');
     }
   }
 
@@ -71,8 +73,27 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
       _points.clear();
       _previewBytes = null;
       _editing = true;
+      _signing = false;
     });
     widget.onSignatureChanged('');
+  }
+
+  void _onStrokeStart(DragStartDetails details) {
+    setState(() {
+      _signing = true;
+      _points.add(details.localPosition);
+    });
+  }
+
+  void _onStrokeUpdate(DragUpdateDetails details) {
+    setState(() => _points.add(details.localPosition));
+  }
+
+  void _onStrokeEnd(DragEndDetails details) {
+    setState(() {
+      _points.add(null);
+      _signing = false;
+    });
   }
 
   Widget _buildPad() {
@@ -85,15 +106,30 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
           child: SizedBox(
             height: _padHeight,
             width: double.infinity,
-            child: GestureDetector(
+            // Eager pan wins over parent ListView/ScrollView so the form
+            // does not scroll while the user is drawing initials.
+            child: RawGestureDetector(
               behavior: HitTestBehavior.opaque,
-              onPanStart: (details) {
-                setState(() => _points.add(details.localPosition));
+              gestures: <Type, GestureRecognizerFactory>{
+                _EagerPanGestureRecognizer:
+                    GestureRecognizerFactoryWithHandlers<
+                        _EagerPanGestureRecognizer>(
+                  () => _EagerPanGestureRecognizer(),
+                  (_EagerPanGestureRecognizer instance) {
+                    instance
+                      ..onStart = _onStrokeStart
+                      ..onUpdate = _onStrokeUpdate
+                      ..onEnd = _onStrokeEnd
+                      ..onCancel = () {
+                        if (!mounted) return;
+                        setState(() {
+                          _points.add(null);
+                          _signing = false;
+                        });
+                      };
+                  },
+                ),
               },
-              onPanUpdate: (details) {
-                setState(() => _points.add(details.localPosition));
-              },
-              onPanEnd: (_) => setState(() => _points.add(null)),
               child: CustomPaint(
                 painter: _SignaturePainter(_points),
                 child: const SizedBox.expand(),
@@ -139,38 +175,50 @@ class _SignaturePadFieldState extends State<SignaturePadField> {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade300),
-          ),
-          child: _buildPad(),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            TextButton(onPressed: _clear, child: const Text('Clear')),
-            const Spacer(),
-            FilledButton(
-              onPressed: _points.whereType<Offset>().isEmpty ? null : _export,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brandBlue,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor:
-                    AppColors.brandBlue.withValues(alpha: 0.45),
-                disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
-                minimumSize: const Size(0, 48),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: const Text('Save initials'),
+    return NotificationListener<ScrollNotification>(
+      // Block scroll notifications bubbling from this subtree while signing.
+      onNotification: (_) => _signing,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade300),
             ),
-          ],
-        ),
-      ],
+            child: _buildPad(),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              TextButton(onPressed: _clear, child: const Text('Clear')),
+              const Spacer(),
+              FilledButton(
+                onPressed: _points.whereType<Offset>().isEmpty ? null : _export,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.brandBlue,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor:
+                      AppColors.brandBlue.withValues(alpha: 0.45),
+                  disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
+                  minimumSize: const Size(0, 48),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('Save initials'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
+  }
+}
+
+/// Always claims the pan so parent scrollables cannot take over mid-stroke.
+class _EagerPanGestureRecognizer extends PanGestureRecognizer {
+  @override
+  void rejectGesture(int pointer) {
+    acceptGesture(pointer);
   }
 }
 

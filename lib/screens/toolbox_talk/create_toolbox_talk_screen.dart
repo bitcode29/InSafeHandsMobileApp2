@@ -9,7 +9,9 @@ import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/project_users.dart';
+import 'package:insafehands/utils/submission_history_refresh.dart';
 import 'package:insafehands/widgets/app_select_field.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
 import 'package:insafehands/widgets/work_permit_stepper.dart';
@@ -180,7 +182,7 @@ class _CreateToolboxTalkScreenState extends State<CreateToolboxTalkScreen> {
     _syncControllers();
     final error = _form.validateStep(_step);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      AppSnack.error(context, error, title: 'Required');
       return;
     }
     if (_step >= 3) {
@@ -194,7 +196,7 @@ class _CreateToolboxTalkScreenState extends State<CreateToolboxTalkScreen> {
     _syncControllers();
     final error = _form.validateStep(3);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      AppSnack.error(context, error, title: 'Required');
       return;
     }
 
@@ -220,32 +222,29 @@ class _CreateToolboxTalkScreenState extends State<CreateToolboxTalkScreen> {
             );
       if (!mounted) return;
       if (result.isSuccess) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isEdit
-                  ? 'Toolbox Talk updated successfully'
-                  : 'Toolbox Talk created successfully',
-            ),
-            backgroundColor: AppColors.brandBlue,
-          ),
+        AppSnack.success(
+          context,
+          isEdit
+              ? 'Toolbox Talk updated successfully'
+              : 'Toolbox Talk created successfully',
         );
-        context.go(ModuleKind.toolboxTalk.postSaveRoute);
+        SubmissionHistoryRefresh.go(
+          context,
+          ModuleKind.toolboxTalk.postSaveRoute,
+        );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.message ?? 'Unable to save toolbox talk'),
-            backgroundColor: AppColors.danger,
-          ),
+        AppSnack.error(
+          context,
+          result.message ?? 'Unable to save toolbox talk',
+          title: 'Save failed',
         );
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Network error. Please try again.'),
-          backgroundColor: AppColors.danger,
-        ),
+      AppSnack.error(
+        context,
+        'Network error. Please try again.',
+        title: 'Connection',
       );
     } finally {
       if (mounted) setState(() => _submitting = false);

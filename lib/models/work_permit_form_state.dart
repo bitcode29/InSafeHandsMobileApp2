@@ -451,6 +451,8 @@ class WorkPermitFormState {
       ..['activityGroupId'] = activityGroupId
       ..['activityId'] = activityId
       ..['permitId'] = permitId
+      // MobileWeb always sends hazards as empty string on save.
+      ..['hazards'] = ''
       ..['isApplicableContractor'] = isApplicableContractor
       ..['subContractorId'] = isApplicableContractor ? subContractorId : 0
       ..['subContractorReason'] = subContractorReason
@@ -488,7 +490,10 @@ class WorkPermitFormState {
           ? now
           : existingSeDate
       ..['isDraft'] = isDraft
-      ..['status'] = isDraft ? 0 : 1;
+      ..['status'] = isDraft ? 0 : 1
+      ..['isConfirmed'] = ProjectUsers.asBool(merged['isConfirmed'])
+      ..['seSiteVerify'] = ProjectUsers.asBool(merged['seSiteVerify'])
+      ..['isDelete'] = ProjectUsers.asBool(merged['isDelete']);
 
     if (seName != null && seName.trim().isNotEmpty) {
       merged['seName'] = seName.trim();

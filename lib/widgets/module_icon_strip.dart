@@ -47,17 +47,24 @@ class _ModuleIconStripState extends State<ModuleIconStrip> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 96,
+      height: 78,
       child: Row(
         children: [
-          IconButton(
-            onPressed: () => _scrollBy(-120),
-            icon: const Icon(Icons.chevron_left, color: AppColors.brandBlack),
+          SizedBox(
+            width: 36,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: () => _scrollBy(-120),
+              icon: const Icon(Icons.chevron_left, color: AppColors.brandBlack),
+            ),
           ),
           Expanded(
             child: ListView.separated(
               controller: _scrollController,
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(top: 4, bottom: 2),
               itemCount: widget.modules.length,
               separatorBuilder: (_, _) => const SizedBox(width: 14),
               itemBuilder: (context, index) {
@@ -71,9 +78,15 @@ class _ModuleIconStripState extends State<ModuleIconStrip> {
               },
             ),
           ),
-          IconButton(
-            onPressed: () => _scrollBy(120),
-            icon: const Icon(Icons.chevron_right, color: AppColors.brandBlack),
+          SizedBox(
+            width: 36,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: () => _scrollBy(120),
+              icon: const Icon(Icons.chevron_right, color: AppColors.brandBlack),
+            ),
           ),
         ],
       ),
@@ -102,23 +115,23 @@ class _ModuleIconItem extends StatelessWidget {
       child: SizedBox(
         width: 78,
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.start,
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              width: 52,
-              height: 52,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
                 color: selected ? AppColors.brandYellow : Colors.transparent,
                 shape: BoxShape.circle,
               ),
-              child: Icon(kind.icon, color: iconColor, size: 26),
+              child: Icon(kind.icon, color: iconColor, size: 24),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               kind.shortName,
               textAlign: TextAlign.center,
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.iconLabelStyle(
                 color: AppColors.brandBlue,

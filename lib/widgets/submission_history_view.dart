@@ -6,6 +6,7 @@ import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
+import 'package:insafehands/utils/submission_history_refresh.dart';
 import 'package:insafehands/widgets/module_icon_strip.dart';
 import 'package:insafehands/widgets/work_permit_history_card.dart';
 import 'package:intl/intl.dart';
@@ -56,7 +57,14 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
     super.initState();
     _selected = _resolveInitialModule();
     _scrollController.addListener(_onScroll);
+    SubmissionHistoryRefresh.tick.addListener(_onExternalRefresh);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load(reset: true));
+  }
+
+  void _onExternalRefresh() {
+    if (!mounted) return;
+    _cache.clear();
+    _load(reset: true);
   }
 
   @override
@@ -84,6 +92,7 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
 
   @override
   void dispose() {
+    SubmissionHistoryRefresh.tick.removeListener(_onExternalRefresh);
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -136,9 +145,8 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
         _error = null;
         _page = 1;
         _hasMore = true;
-        if (_cache[kind] == null) {
-          _items = [];
-        }
+        _cache.remove(kind);
+        _items = [];
       });
     } else {
       if (_loadingMore || !_hasMore) return;
@@ -210,24 +218,26 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
     return _dateFormat.format(parsed);
   }
 
-  void _onHistoryAction(Map<String, dynamic> item) {
+  Future<void> _onHistoryAction(Map<String, dynamic> item) async {
     final user = context.read<AuthProvider>().user;
     if (user == null) return;
 
     final recordId = int.tryParse(item['id']?.toString() ?? '') ?? 0;
     if (recordId <= 0) return;
 
+    final String route;
     if (_selected.historyOpensEdit(item, user.id)) {
-      context.push(_selected.createRoute, extra: item);
-      return;
+      route = _selected.createRoute;
+    } else if (_selected.historyOpensApproval(item, user.id)) {
+      route = _selected.approveRouteFor(recordId);
+    } else {
+      route = _selected.viewRoute(recordId);
     }
 
-    if (_selected.historyOpensApproval(item, user.id)) {
-      context.push(_selected.approveRouteFor(recordId), extra: item);
-      return;
-    }
-
-    context.push(_selected.viewRoute(recordId), extra: item);
+    await context.push(route, extra: item);
+    if (!mounted) return;
+    _cache.clear();
+    await _load(reset: true);
   }
 
   @override
@@ -237,7 +247,6 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
 
     return Column(
       children: [
-        const SizedBox(height: 8),
         ModuleIconStrip(
           modules: widget.stripModules ?? widget.modules,
           selected: _selected,

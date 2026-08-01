@@ -189,6 +189,7 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
       return Icons.visibility_outlined;
     }
     if (key.contains('action')) return Icons.task_alt_outlined;
+    if (key.contains('initiated by')) return Icons.verified_user_outlined;
     if (key.contains('assign') ||
         key.contains('engineer') ||
         key.contains('incharge') ||
@@ -261,7 +262,10 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
       'Location',
       'Project',
       'Initiated for',
+      'Initiated for Area Incharge',
+      'Initiated for Ehs Incharge',
       'Initiated by',
+      'Initiated By',
       'Date',
       'Status',
       'Time',

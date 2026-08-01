@@ -10,6 +10,9 @@ import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
+import 'package:insafehands/utils/submission_history_refresh.dart';
+import 'package:insafehands/widgets/app_select_field.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:insafehands/widgets/module_extended_fields.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
@@ -93,20 +96,18 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
         if (result.isSuccess && result.data != null) {
           _applyItemToForm(result.data!);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(result.message ?? 'Unable to load record'),
-              backgroundColor: AppColors.danger,
-            ),
+          AppSnack.error(
+            context,
+            result.message ?? 'Unable to load record',
+            title: 'Load failed',
           );
         }
       } catch (_) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to load record'),
-            backgroundColor: AppColors.danger,
-          ),
+        AppSnack.error(
+          context,
+          'Unable to load record',
+          title: 'Load failed',
         );
       } finally {
         if (mounted) setState(() => _loadingRecord = false);
@@ -171,20 +172,22 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
       if (!mounted) return;
       setState(() {
         _projects = result.data ?? [];
-        if (_projectId == null || _projectId == 0) {
-          if (_projects.isNotEmpty) {
-            _projectId = _asInt(_projects.first['id']);
-          } else if (user.projectIds.isNotEmpty) {
-            _projectId = _asInt(user.projectIds.first);
-            _projects = user.projectIds
-                .map(
-                  (id) => {
-                    'id': id,
-                    'name': 'Project $id',
-                  },
-                )
-                .toList();
-          }
+        // Keep create forms unselected until the user picks a project.
+        // Only preserve an existing edit value; never default to the first row.
+        if ((_projectId == null || _projectId == 0) &&
+            _projects.isEmpty &&
+            user.projectIds.isNotEmpty) {
+          _projects = user.projectIds
+              .map(
+                (id) => {
+                  'id': id,
+                  'name': 'Project $id',
+                },
+              )
+              .toList();
+        }
+        if (_projectId != null && _projectId == 0) {
+          _projectId = null;
         }
         _loadingProjects = false;
       });
@@ -201,16 +204,16 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
       setState(() => _extendedForm.issuedImage = dataUrl);
     } on FormatException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      AppSnack.error(context, e.message, title: 'Attachment');
     }
   }
 
   bool _validateSuggestionDateTime() {
     if (FormDateTime.isFuture(_extendedForm.date, _extendedForm.time)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Date and time cannot be in the future')),
+      AppSnack.error(
+        context,
+        'Date and time cannot be in the future',
+        title: 'Required',
       );
       return false;
     }
@@ -220,15 +223,15 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
   bool _validateSuggestionStep1() {
     if (!_formKey.currentState!.validate()) return false;
     if (_projectId == null || _projectId == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a project')),
-      );
+      AppSnack.error(context, 'Please select a project', title: 'Required');
       return false;
     }
     if (!_validateSuggestionDateTime()) return false;
     if (_extendedForm.selectedRole <= 0 || _extendedForm.assignToId <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select user type and assign to')),
+      AppSnack.error(
+        context,
+        'Please select user type and assign to',
+        title: 'Required',
       );
       return false;
     }
@@ -237,15 +240,11 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
 
   bool _validateSuggestionStep2() {
     if (_extendedForm.issuedImage.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Attachment is required')),
-      );
+      AppSnack.error(context, 'Attachment is required', title: 'Required');
       return false;
     }
     if (_extendedForm.issuedSignature.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Initials are required')),
-      );
+      AppSnack.error(context, 'Initials are required', title: 'Required');
       return false;
     }
     return true;
@@ -282,37 +281,35 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
   Future<void> _submit({required bool isDraft}) async {
     if (!_formKey.currentState!.validate()) return;
     if (_projectId == null || _projectId == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a project')),
-      );
+      AppSnack.error(context, 'Please select a project', title: 'Required');
       return;
     }
 
     if (_isSuggestionWizard) {
       if (!_validateSuggestionDateTime()) return;
       if (_extendedForm.selectedRole <= 0 || _extendedForm.assignToId <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please select user type and assign to')),
+        AppSnack.error(
+          context,
+          'Please select user type and assign to',
+          title: 'Required',
         );
         return;
       }
       if (!isDraft && !_validateSuggestionStep2()) return;
       if (!isDraft) {
         if (isUploadDataUrlTooLarge(_extendedForm.issuedImage)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(uploadTooLargeMessage('Attachment')),
-              backgroundColor: AppColors.danger,
-            ),
+          AppSnack.error(
+            context,
+            uploadTooLargeMessage('Attachment'),
+            title: 'Attachment',
           );
           return;
         }
         if (isUploadDataUrlTooLarge(_extendedForm.issuedSignature)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(uploadTooLargeMessage('Initials')),
-              backgroundColor: AppColors.danger,
-            ),
+          AppSnack.error(
+            context,
+            uploadTooLargeMessage('Initials'),
+            title: 'Initials',
           );
           return;
         }
@@ -324,10 +321,10 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
         if (_extendedForm.activityGroupId <= 0 ||
             _extendedForm.activityId <= 0 ||
             _extendedForm.permitId <= 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Please select activity group, activity, and permit type'),
-            ),
+          AppSnack.error(
+            context,
+            'Please select activity group, activity, and permit type',
+            title: 'Required',
           );
           return;
         }
@@ -338,8 +335,10 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
             ? _extendedForm.selectedRole
             : _extendedForm.assignUserRoleId;
         if (role <= 0 || _extendedForm.assignToId <= 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please select user type and assign to')),
+          AppSnack.error(
+            context,
+            'Please select user type and assign to',
+            title: 'Required',
           );
           return;
         }
@@ -348,8 +347,10 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
           if (_extendedForm.activityGroupId <= 0 ||
               _extendedForm.activityId <= 0 ||
               _extendedForm.checklistValue.isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Please complete activity and checklist')),
+            AppSnack.error(
+              context,
+              'Please complete activity and checklist',
+              title: 'Required',
             );
             return;
           }
@@ -359,8 +360,10 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
               _extendedForm.company.trim().isEmpty ||
               _extendedForm.contractorId <= 0 ||
               _extendedForm.supervisorId <= 0) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Please complete work details')),
+            AppSnack.error(
+              context,
+              'Please complete work details',
+              title: 'Required',
             );
             return;
           }
@@ -397,45 +400,30 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
       if (!mounted) return;
 
       if (result.isSuccess) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _isEditMode
-                  ? (isDraft
-                      ? '${widget.kind.title} draft updated'
-                      : '${widget.kind.title} updated successfully')
-                  : (isDraft
-                      ? '${widget.kind.title} saved as draft'
-                      : '${widget.kind.title} created successfully'),
-            ),
-            backgroundColor: AppColors.brandBlue,
-          ),
+        AppSnack.success(
+          context,
+          _isEditMode
+              ? (isDraft
+                  ? '${widget.kind.title} draft updated'
+                  : '${widget.kind.title} updated successfully')
+              : (isDraft
+                  ? '${widget.kind.title} saved as draft'
+                  : '${widget.kind.title} created successfully'),
         );
-        context.go(widget.kind.postSaveRoute);
+        SubmissionHistoryRefresh.go(context, widget.kind.postSaveRoute);
       } else {
         final message = _formatSaveError(result.message);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: AppColors.danger,
-          ),
-        );
+        AppSnack.error(context, message, title: 'Save failed');
       }
     } on FormatException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          backgroundColor: AppColors.danger,
-        ),
-      );
+      AppSnack.error(context, e.message, title: 'Attachment');
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Network error. Please try again.'),
-          backgroundColor: AppColors.danger,
-        ),
+      AppSnack.error(
+        context,
+        'Network error. Please try again.',
+        title: 'Connection',
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -554,30 +542,19 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
                                 ],
                               ),
                               const SizedBox(height: 20),
-                              const Text(
-                                'Project *',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.brandBlue,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              DropdownButtonFormField<int>(
+                              AppSelectField<int>(
                                 key: ValueKey(
                                   'project_${_validProjectId}_${_projectsForDropdown.length}',
                                 ),
-                                initialValue: _validProjectId,
-                                isExpanded: true,
-                                decoration: AppFieldDecorations.dropdown(),
-                                hint: const Text('Select project'),
-                                items: _projectsForDropdown.map((project) {
+                                label: 'Project',
+                                required: true,
+                                placeholder: 'Select project',
+                                value: _validProjectId,
+                                options: _projectsForDropdown.map((project) {
                                   final id = _asInt(project['id']);
-                                  return DropdownMenuItem<int>(
+                                  return AppSelectOption<int>(
                                     value: id,
-                                    child: Text(
-                                      _projectLabel(project),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                    label: _projectLabel(project),
                                   );
                                 }).toList(),
                                 onChanged: (value) {
@@ -587,12 +564,6 @@ class _CreateModuleScreenState extends State<CreateModuleScreen> {
                                     _extendedForm.selectedRole = 0;
                                     _extendedForm.assignUserRoleId = 0;
                                   });
-                                },
-                                validator: (value) {
-                                  if (value == null || value == 0) {
-                                    return 'Project is required';
-                                  }
-                                  return null;
                                 },
                               ),
                               if (_projects.isEmpty) ...[

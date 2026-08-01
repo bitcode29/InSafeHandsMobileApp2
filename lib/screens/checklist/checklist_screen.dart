@@ -97,7 +97,6 @@ class _CreateNewTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const SizedBox(height: 8),
         // Same top icon style on Create New — tap opens create form.
         Expanded(
           child: GridView.builder(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/models/work_permit_form_state.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 
 /// Add / list tools & instruments for a work permit — mirrors MobileWeb card.
 class InstrumentsEditor extends StatefulWidget {
@@ -33,8 +34,10 @@ class _InstrumentsEditorState extends State<InstrumentsEditor> {
     final name = _nameController.text.trim();
     final qty = int.tryParse(_qtyController.text.trim()) ?? 0;
     if (name.isEmpty || qty <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter instrument name and quantity')),
+      AppSnack.error(
+        context,
+        'Enter instrument name and quantity',
+        title: 'Required',
       );
       return;
     }

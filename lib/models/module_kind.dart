@@ -68,17 +68,20 @@ extension ModuleKindChecklistQuery on ModuleKind {
   }
 
   /// Route to open after a module is created or updated from a create form.
-  String get postSaveRoute => switch (this) {
-        ModuleKind.suggestion ||
-        ModuleKind.toolboxTalk ||
-        ModuleKind.workPermit ||
-        ModuleKind.walkAndTalk ||
-        ModuleKind.fieldService ||
-        ModuleKind.safetyImprovement =>
-          '/home/checklist?module=$checklistQueryValue',
-        ModuleKind.nearMiss => '/home/incident',
-        ModuleKind.inspection => '/home/inspections',
-      };
+  String get postSaveRoute {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    return switch (this) {
+      ModuleKind.suggestion ||
+      ModuleKind.toolboxTalk ||
+      ModuleKind.workPermit ||
+      ModuleKind.walkAndTalk ||
+      ModuleKind.fieldService ||
+      ModuleKind.safetyImprovement =>
+        '/home/checklist?module=$checklistQueryValue&r=$stamp',
+      ModuleKind.nearMiss => '/home/incident?r=$stamp',
+      ModuleKind.inspection => '/home/inspections?r=$stamp',
+    };
+  }
 }
 
 extension ModuleKindX on ModuleKind {
@@ -485,12 +488,40 @@ extension ModuleKindX on ModuleKind {
       MapEntry('ID', read('id')),
       MapEntry('Location', read('location')),
       MapEntry('Project', read('projectName')),
-      MapEntry('Initiated for', initiatedForLabel(item)),
+      if (this == ModuleKind.workPermit) ...[
+        MapEntry(
+          'Initiated for Area Incharge',
+          firstNonEmpty(const ['siName']),
+        ),
+        MapEntry(
+          'Initiated for Ehs Incharge',
+          firstNonEmpty(const ['ehsInchargeName']),
+        ),
+        MapEntry(
+          'Initiated By',
+          firstNonEmpty(const [
+            'seName',
+            'issuedName',
+            'assuedUserName',
+            'createdBy',
+          ]),
+        ),
+      ] else ...[
+        MapEntry('Initiated for', initiatedForLabel(item)),
+        MapEntry(
+          'Initiated by',
+          firstNonEmpty(const [
+            'issuedName',
+            'assuedUserName',
+            'createdBy',
+            'seName',
+          ]),
+        ),
+      ],
       MapEntry(
-        'Initiated by',
-        firstNonEmpty(const ['issuedName', 'assuedUserName', 'createdBy']),
+        'Date',
+        firstNonEmpty(const ['date', 'creatdDate', 'issuedDate', 'createdDate']),
       ),
-      MapEntry('Date', read('date')),
     ];
 
     final specific = switch (this) {

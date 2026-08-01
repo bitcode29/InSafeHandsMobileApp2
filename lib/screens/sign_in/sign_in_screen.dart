@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/providers/auth_provider.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:provider/provider.dart';
 
 /// Login screen matching the InSafeHands reference design.
@@ -34,93 +35,10 @@ class _SignInScreenState extends State<SignInScreen> {
     if (!mounted) return;
 
     if (ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          padding: EdgeInsets.zero,
-          margin: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-          duration: const Duration(seconds: 3),
-          content: Container(
-            padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF1A5BB5),
-                  AppColors.brandBlue,
-                  Color(0xFF0F3A73),
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.brandBlue.withValues(alpha: 0.35),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-              border: Border.all(
-                color: AppColors.brandYellow.withValues(alpha: 0.55),
-                width: 1.2,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.brandYellow.withValues(alpha: 0.95),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.12),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.handshake_rounded,
-                    color: AppColors.brandBlue,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Welcome to In Safe Hands',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          height: 1.2,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        'You’re signed in. Let’s keep everyone safe today.',
-                        style: TextStyle(
-                          color: Color(0xFFE8F0FF),
-                          fontWeight: FontWeight.w500,
-                          fontSize: 12.5,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      AppSnack.success(
+        context,
+        'You’re signed in. Let’s keep everyone safe today.',
+        title: 'Welcome to In Safe Hands',
       );
       context.go('/home/dashboard');
     } else {

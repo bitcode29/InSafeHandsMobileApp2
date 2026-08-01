@@ -6,6 +6,8 @@ import 'package:insafehands/models/work_permit_form_state.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/image_upload.dart';
+import 'package:insafehands/utils/submission_history_refresh.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/work_permit_history.dart';
 import 'package:insafehands/widgets/attachment_preview.dart';
@@ -87,11 +89,10 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
 
       if (record == null) {
         setState(() => _loading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(fetched.message ?? 'Unable to load work permit'),
-            backgroundColor: AppColors.danger,
-          ),
+        AppSnack.error(
+          context,
+          fetched.message ?? 'Unable to load work permit',
+          title: 'Load failed',
         );
         return;
       }
@@ -112,10 +113,10 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
           _precautionGroups = groups;
           _loading = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('This permit is not pending your approval'),
-          ),
+        AppSnack.error(
+          context,
+          'This permit is not pending your approval',
+          title: 'Approval',
         );
         return;
       }
@@ -129,11 +130,10 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to load work permit'),
-          backgroundColor: AppColors.danger,
-        ),
+      AppSnack.error(
+        context,
+        'Unable to load work permit',
+        title: 'Load failed',
       );
     }
   }
@@ -145,9 +145,7 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
       setState(() => _userImage = dataUrl);
     } on FormatException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      AppSnack.error(context, e.message, title: 'Attachment');
     }
   }
 
@@ -175,21 +173,19 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
     if (user == null) return;
 
     if (_phase != 3 && !_siteVerify) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please activate Site Verified first')),
+      AppSnack.error(
+        context,
+        'Please activate Site Verified first',
+        title: 'Required',
       );
       return;
     }
     if (_userImage.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Attachment is required')),
-      );
+      AppSnack.error(context, 'Attachment is required', title: 'Required');
       return;
     }
     if (_userSignature.trim().isEmpty || _userSignature == 'abcd') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Initials are required')),
-      );
+      AppSnack.error(context, 'Initials are required', title: 'Required');
       return;
     }
 
@@ -215,25 +211,24 @@ class _ApproveWorkPermitScreenState extends State<ApproveWorkPermitScreen> {
             : (status == 2
                 ? 'Work Permit Approved Successfully'
                 : 'Work Permit Rejected Successfully');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: AppColors.brandBlue),
+        AppSnack.success(context, msg);
+        SubmissionHistoryRefresh.go(
+          context,
+          ModuleKind.workPermit.postSaveRoute,
         );
-        context.go(ModuleKind.workPermit.postSaveRoute);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.message ?? 'Unable to update work permit'),
-            backgroundColor: AppColors.danger,
-          ),
+        AppSnack.error(
+          context,
+          result.message ?? 'Unable to update work permit',
+          title: 'Save failed',
         );
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Network error. Please try again.'),
-          backgroundColor: AppColors.danger,
-        ),
+      AppSnack.error(
+        context,
+        'Network error. Please try again.',
+        title: 'Connection',
       );
     } finally {
       if (mounted) setState(() => _submitting = false);

@@ -8,7 +8,9 @@ import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/form_date_time.dart';
 import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
+import 'package:insafehands/utils/submission_history_refresh.dart';
 import 'package:insafehands/widgets/app_select_field.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:insafehands/widgets/attachment_preview.dart';
 import 'package:insafehands/widgets/page_sub_header.dart';
 import 'package:insafehands/widgets/signature_pad_field.dart';
@@ -167,9 +169,7 @@ class _CreateNearMissScreenState extends State<CreateNearMissScreen> {
       setState(() {});
     } on FormatException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      AppSnack.error(context, e.message, title: 'Attachment');
     }
   }
 
@@ -185,7 +185,7 @@ class _CreateNearMissScreenState extends State<CreateNearMissScreen> {
     _syncControllers();
     final error = _form.validateStep(_step);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      AppSnack.error(context, error, title: 'Required');
       return;
     }
     if (_step >= 4) {
@@ -210,7 +210,7 @@ class _CreateNearMissScreenState extends State<CreateNearMissScreen> {
     _syncControllers();
     final error = _form.validateStep(4);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      AppSnack.error(context, error, title: 'Required');
       return;
     }
 
@@ -236,32 +236,29 @@ class _CreateNearMissScreenState extends State<CreateNearMissScreen> {
             );
       if (!mounted) return;
       if (result.isSuccess) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isEdit
-                  ? 'Near Miss updated successfully'
-                  : 'Near Miss created successfully',
-            ),
-            backgroundColor: AppColors.brandBlue,
-          ),
+        AppSnack.success(
+          context,
+          isEdit
+              ? 'Near Miss updated successfully'
+              : 'Near Miss created successfully',
         );
-        context.go(ModuleKind.nearMiss.postSaveRoute);
+        SubmissionHistoryRefresh.go(
+          context,
+          ModuleKind.nearMiss.postSaveRoute,
+        );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_formatSaveError(result.message)),
-            backgroundColor: AppColors.danger,
-          ),
+        AppSnack.error(
+          context,
+          _formatSaveError(result.message),
+          title: 'Save failed',
         );
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Network error. Please try again.'),
-          backgroundColor: AppColors.danger,
-        ),
+      AppSnack.error(
+        context,
+        'Network error. Please try again.',
+        title: 'Connection',
       );
     } finally {
       if (mounted) setState(() => _submitting = false);

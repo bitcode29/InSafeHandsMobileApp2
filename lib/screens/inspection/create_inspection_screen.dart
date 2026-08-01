@@ -6,6 +6,7 @@ import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/form_date_time.dart';
+import 'package:insafehands/utils/submission_history_refresh.dart';
 import 'package:insafehands/utils/image_upload.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/widgets/app_select_field.dart';
@@ -277,7 +278,10 @@ class _CreateInspectionScreenState extends State<CreateInspectionScreen> {
               ? 'Inspection updated successfully'
               : 'Inspection created successfully',
         );
-        context.go(ModuleKind.inspection.postSaveRoute);
+        SubmissionHistoryRefresh.go(
+          context,
+          ModuleKind.inspection.postSaveRoute,
+        );
       } else {
         AppSnack.error(
           context,

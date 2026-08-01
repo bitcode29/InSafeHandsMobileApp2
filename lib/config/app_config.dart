@@ -4,7 +4,7 @@ class AppConfig {
 
   static const String appName = 'InSafeHands';
   static const String welcomeTitle = 'IN Safe Hands';
-  static const String appVersion = '1.0.0.8';
+  static const String appVersion = '1.0.0.9';
   static String get versionLabel => 'Version $appVersion';
 
   /// EHS Test Site API

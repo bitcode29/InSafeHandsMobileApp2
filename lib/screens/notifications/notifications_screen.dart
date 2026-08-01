@@ -6,6 +6,7 @@ import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/providers/notification_provider.dart';
 import 'package:insafehands/utils/notification_text.dart';
+import 'package:insafehands/widgets/app_snack.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -131,30 +132,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (!mounted) return;
 
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error), backgroundColor: AppColors.danger),
-      );
+      AppSnack.error(context, error, title: 'Delete failed');
       return;
     }
 
     _exitSelection();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ids.length == 1
-              ? 'Notification deleted'
-              : '${ids.length} notifications deleted',
-        ),
-        backgroundColor: AppColors.brandBlue,
-      ),
+    AppSnack.success(
+      context,
+      ids.length == 1
+          ? 'Notification deleted'
+          : '${ids.length} notifications deleted',
     );
   }
 
   Future<void> _deleteAllVisible(List<Map<String, dynamic>> items) async {
     final ids = _visibleIds(items);
     if (ids.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No notifications to delete')),
+      AppSnack.error(
+        context,
+        'No notifications to delete',
+        title: 'Notifications',
       );
       return;
     }

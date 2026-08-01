@@ -5,6 +5,10 @@ import 'package:insafehands/config/app_theme.dart';
 class AppSnack {
   AppSnack._();
 
+  /// Root messenger so toasts survive route changes after submit.
+  static final GlobalKey<ScaffoldMessengerState> messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+
   static void error(
     BuildContext context,
     String message, {
@@ -68,7 +72,8 @@ class AppSnack {
     required Color iconColor,
     required Color subtitleColor,
   }) {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger =
+        messengerKey.currentState ?? ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
