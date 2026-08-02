@@ -4,9 +4,12 @@ import 'package:insafehands/config/app_layout.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/models/checklist_constants.dart';
+import 'package:insafehands/models/loto_form_state.dart';
 import 'package:insafehands/models/module_kind.dart';
+import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
+import 'package:insafehands/utils/loto_permit_util.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/submission_history_refresh.dart';
 import 'package:insafehands/widgets/app_confirm_dialog.dart';
@@ -160,16 +163,35 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
     final page = reset ? 1 : _page + 1;
 
     try {
-      final result = await _api.getModuleSubmissionsPage(
-        apiBase: kind.apiBase,
-        userId: user.id,
-        page: page,
-        pageSize: _pageSize,
-        searchTerm: searchTerm,
-      );
+      List<Map<String, dynamic>> batch;
+      if (kind == ModuleKind.fieldService) {
+        batch = await _loadFieldServiceAndLoto(
+          userId: user.id,
+          page: page,
+          searchTerm: searchTerm,
+        );
+      } else {
+        final result = await _api.getModuleSubmissionsPage(
+          apiBase: kind.apiBase,
+          userId: user.id,
+          page: page,
+          pageSize: _pageSize,
+          searchTerm: searchTerm,
+        );
+        if (!mounted || token != _loadToken || kind != _selected) return;
+        batch = result.data ?? [];
+        if (!result.isSuccess && batch.isEmpty && reset) {
+          setState(() {
+            _loading = false;
+            _loadingMore = false;
+            _error = result.message ?? 'Unable to load history';
+          });
+          return;
+        }
+      }
+
       if (!mounted || token != _loadToken || kind != _selected) return;
 
-      final batch = result.data ?? [];
       setState(() {
         if (reset) {
           _items = batch;
@@ -181,9 +203,6 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
         _hasMore = batch.length >= _pageSize;
         _loading = false;
         _loadingMore = false;
-        if (!result.isSuccess && _items.isEmpty) {
-          _error = result.message ?? 'Unable to load history';
-        }
       });
     } catch (_) {
       if (!mounted || token != _loadToken || kind != _selected) return;
@@ -197,22 +216,141 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
     }
   }
 
+  /// Unified FSE + LOTO list — MobileWeb field-service-employee merge.
+  Future<List<Map<String, dynamic>>> _loadFieldServiceAndLoto({
+    required int userId,
+    required int page,
+    required String searchTerm,
+  }) async {
+    final fseResult = await _api.getModuleSubmissionsPage(
+      apiBase: AppConfig.checkListServiceUrl,
+      userId: userId,
+      page: page,
+      pageSize: _pageSize,
+      searchTerm: searchTerm,
+    );
+    final lotoResult = await _api.getModuleSubmissionsPage(
+      apiBase: AppConfig.lotoPermitUrl,
+      userId: userId,
+      page: page,
+      pageSize: _pageSize,
+      searchTerm: searchTerm,
+    );
+
+    final fse = (fseResult.data ?? []).map((item) {
+      final row = Map<String, dynamic>.from(item);
+      row[LotoFormState.recordTypeKey] = LotoFormState.recordTypeFse;
+      row['displayId'] = row['displayId'] ?? 'FSE-${row['id']}';
+      return row;
+    });
+    final loto = (lotoResult.data ?? []).map((item) {
+      final row = Map<String, dynamic>.from(item);
+      row[LotoFormState.recordTypeKey] = LotoFormState.recordTypeLoto;
+      row['displayId'] = row['displayId'] ?? 'LOTO-${row['id']}';
+      row['observationAction'] =
+          row['observationAction'] ?? LotoFormState.checklistName;
+      return row;
+    });
+
+    final merged = [...fse, ...loto];
+    merged.sort((a, b) {
+      final aDate = DateTime.tryParse(
+            (a['updatedDate'] ?? a['creatdDate'] ?? a['date'] ?? '').toString(),
+          ) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate = DateTime.tryParse(
+            (b['updatedDate'] ?? b['creatdDate'] ?? b['date'] ?? '').toString(),
+          ) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      return bDate.compareTo(aDate);
+    });
+    return merged;
+  }
+
   List<Map<String, dynamic>> _mergeUnique(
     List<Map<String, dynamic>> existing,
     List<Map<String, dynamic>> incoming,
   ) {
-    final merged = <int, Map<String, dynamic>>{
-      for (final item in existing)
-        int.tryParse(item['id']?.toString() ?? '') ?? item.hashCode: item,
+    final merged = <String, Map<String, dynamic>>{
+      for (final item in existing) _historyItemKey(item): item,
     };
     for (final item in incoming) {
-      final id = int.tryParse(item['id']?.toString() ?? '') ?? item.hashCode;
-      merged[id] = item;
+      merged[_historyItemKey(item)] = item;
     }
     return merged.values.toList();
   }
 
+  String _historyItemKey(Map<String, dynamic> item) {
+    final type = item[LotoFormState.recordTypeKey]?.toString() ??
+        (LotoFormState.isLotoRecord(item)
+            ? LotoFormState.recordTypeLoto
+            : LotoFormState.recordTypeFse);
+    final id = item['id']?.toString() ?? '${item.hashCode}';
+    return '$type-$id';
+  }
+
   List<Map<String, dynamic>> get _filtered => _items;
+
+  String _cardTitle(Map<String, dynamic> item) {
+    if (_selected == ModuleKind.fieldService &&
+        LotoFormState.isLotoRecord(item)) {
+      return 'LOTO Permits-CS-FS';
+    }
+    return _selected.title;
+  }
+
+  String _cardLocation(Map<String, dynamic> item) {
+    if (_selected == ModuleKind.toolboxTalk) {
+      return item['company']?.toString().trim().isNotEmpty == true
+          ? item['company'].toString()
+          : '-';
+    }
+    if (_selected == ModuleKind.fieldService) {
+      if (LotoFormState.isLotoRecord(item)) {
+        final area = item['area']?.toString().trim() ?? '';
+        final equipment = item['equipment']?.toString().trim() ?? '';
+        if (area.isNotEmpty) return area;
+        if (equipment.isNotEmpty) return equipment;
+        return '-';
+      }
+      return item['siteName']?.toString().trim().isNotEmpty == true
+          ? item['siteName'].toString()
+          : '-';
+    }
+    return item['location']?.toString() ?? '-';
+  }
+
+  String _cardId(Map<String, dynamic> item) {
+    final display = item['displayId']?.toString().trim();
+    if (display != null && display.isNotEmpty) return display;
+    return item['id']?.toString() ?? '-';
+  }
+
+  bool _canDeleteItem(Map<String, dynamic> item, int? userId) {
+    if (userId == null) return false;
+    if (_selected != ModuleKind.fieldService) {
+      return _selected.canDeleteHistory(item, userId);
+    }
+    if (LotoFormState.isLotoRecord(item)) {
+      final creator = ProjectUsers.asInt(
+        item['createdUserId'] ?? item['createdBy'] ?? item['issuedBy'],
+      );
+      return creator > 0 && creator == userId;
+    }
+    return _selected.canDeleteHistory(item, userId);
+  }
+
+  String? _actionLabelFor(Map<String, dynamic> item, int? userId) {
+    if (_selected == ModuleKind.fieldService &&
+        LotoFormState.isLotoRecord(item)) {
+      if (userId != null &&
+          canEditLotoPermit(item: item, currentUserId: userId)) {
+        return 'Edit';
+      }
+      return 'View';
+    }
+    return userId == null ? null : _selected.historyActionLabel(item, userId);
+  }
 
   String _dateLabel(Map<String, dynamic> item) {
     final raw = item['date'] ?? item['issuedDate'] ?? item['creatdDate'];
@@ -228,6 +366,21 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
 
     final recordId = int.tryParse(item['id']?.toString() ?? '') ?? 0;
     if (recordId <= 0) return;
+
+    if (_selected == ModuleKind.fieldService &&
+        LotoFormState.isLotoRecord(item)) {
+      final editable = canEditLotoPermit(item: item, currentUserId: user.id);
+      final extra = Map<String, dynamic>.from(item);
+      extra['_viewOnly'] = !editable;
+      await context.push(
+        '${ModuleKind.fieldService.listRoute}/create-loto',
+        extra: extra,
+      );
+      if (!mounted) return;
+      _cache.clear();
+      await _load(reset: true);
+      return;
+    }
 
     final String route;
     if (_selected.historyOpensEdit(item, user.id)) {
@@ -247,14 +400,17 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
   Future<void> _onDelete(Map<String, dynamic> item) async {
     final user = context.read<AuthProvider>().user;
     if (user == null) return;
-    if (!_selected.canDeleteHistory(item, user.id)) return;
+    if (!_canDeleteItem(item, user.id)) return;
 
     final recordId = int.tryParse(item['id']?.toString() ?? '') ?? 0;
     if (recordId <= 0) return;
 
+    final isLoto = LotoFormState.isLotoRecord(item);
+    final label = isLoto ? 'LOTO Permit' : _selected.title;
+
     final confirmed = await AppConfirmDialog.show(
       context,
-      title: 'Delete ${_selected.title}?',
+      title: 'Delete $label?',
       message:
           'Record #$recordId will be permanently deleted. This cannot be undone.',
       confirmLabel: 'Delete',
@@ -266,12 +422,12 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
 
     try {
       final result = await _api.deleteModule(
-        apiBase: _selected.apiBase,
+        apiBase: isLoto ? AppConfig.lotoPermitUrl : _selected.apiBase,
         id: recordId,
       );
       if (!mounted) return;
       if (result.isSuccess) {
-        AppSnack.success(context, '${_selected.title} has been deleted.');
+        AppSnack.success(context, '$label has been deleted.');
         _cache.clear();
         await _load(reset: true);
       } else {
@@ -388,11 +544,8 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                 );
                               }
                               final item = filtered[index];
-                              final actionLabel = userId == null
-                                  ? null
-                                  : _selected.historyActionLabel(item, userId);
-                              final canDelete = userId != null &&
-                                  _selected.canDeleteHistory(item, userId);
+                              final actionLabel = _actionLabelFor(item, userId);
+                              final canDelete = _canDeleteItem(item, userId);
                               if (_selected == ModuleKind.workPermit) {
                                 return WorkPermitHistoryCard(
                                   item: item,
@@ -405,21 +558,11 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                 );
                               }
                               return _SubmissionCard(
-                                title: _selected.title,
+                                title: _cardTitle(item),
                                 icon: _selected.icon,
-                                id: item['id']?.toString() ?? '-',
+                                id: _cardId(item),
                                 date: _dateLabel(item),
-                                location: _selected == ModuleKind.toolboxTalk
-                                    ? (item['company']?.toString().trim().isNotEmpty ==
-                                            true
-                                        ? item['company'].toString()
-                                        : '-')
-                                    : _selected == ModuleKind.fieldService
-                                        ? (item['siteName']?.toString().trim().isNotEmpty ==
-                                                true
-                                            ? item['siteName'].toString()
-                                            : '-')
-                                        : (item['location']?.toString() ?? '-'),
+                                location: _cardLocation(item),
                                 locationIcon: _selected == ModuleKind.toolboxTalk
                                     ? Icons.apartment_outlined
                                     : Icons.location_on_outlined,
@@ -428,8 +571,16 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                         ChecklistConstants.toolboxTalkChecklists,
                                         ProjectUsers.asInt(item['talkType']),
                                       )
-                                    : null,
-                                initiatedFor: _selected.initiatedForLabel(item),
+                                    : (_selected == ModuleKind.fieldService
+                                        ? (item['observationAction']
+                                                ?.toString() ??
+                                            '')
+                                        : null),
+                                initiatedFor: LotoFormState.isLotoRecord(item)
+                                    ? (item['lineManagerName']?.toString() ??
+                                        item['acceptorName']?.toString() ??
+                                        '-')
+                                    : _selected.initiatedForLabel(item),
                                 initiatedBy: _selected == ModuleKind.toolboxTalk
                                     ? (item['issuedUserName']?.toString().trim().isNotEmpty ==
                                             true
@@ -439,6 +590,7 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                             '-')
                                     : (item['issuedName']?.toString() ??
                                         item['assuedUserName']?.toString() ??
+                                        item['createdUserName']?.toString() ??
                                         item['createdBy']?.toString() ??
                                         '-'),
                                 status: actionLabel == null

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/models/field_service_form_state.dart';
+import 'package:insafehands/models/loto_form_state.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/services/api_service.dart';
@@ -92,6 +93,12 @@ class _CreateFieldServiceScreenState extends State<CreateFieldServiceScreen> {
         _form.applyMasterCheckpoints(_checkListMaster);
         if (_form.observationAction.trim().isEmpty) {
           _form.observationAction = FieldServiceFormState.checklistName;
+        }
+        // Default project on step 2 when user has mapped projects.
+        if (_form.projectId <= 0 && _projects.isNotEmpty) {
+          final first = _projects.first;
+          _form.projectId = ProjectUsers.asInt(first['id']);
+          _form.projectName = first['name']?.toString();
         }
         _loading = false;
       });
@@ -195,11 +202,44 @@ class _CreateFieldServiceScreenState extends State<CreateFieldServiceScreen> {
       AppSnack.error(context, error, title: 'Required');
       return;
     }
+    if (_step == 1 &&
+        _form.observationAction == LotoFormState.checklistName) {
+      _openLotoFlow();
+      return;
+    }
     if (_step < 3) {
       setState(() => _step += 1);
       return;
     }
     _submit();
+  }
+
+  void _openLotoFlow() {
+    String? groupName;
+    for (final group in _activityGroups) {
+      if (ProjectUsers.asInt(group['id']) == _form.activityGroupId) {
+        groupName = group['name']?.toString();
+        break;
+      }
+    }
+    String? activityName;
+    for (final activity in _activitiesForGroup(_form.activityGroupId)) {
+      if (_activityIdOf(activity) == _form.activityId) {
+        activityName = activity['name']?.toString();
+        break;
+      }
+    }
+
+    context.push(
+      '${ModuleKind.fieldService.listRoute}/create-loto',
+      extra: {
+        'activityGroupId': _form.activityGroupId,
+        'activityId': _form.activityId,
+        'activityGroupName': groupName,
+        'activityName': activityName,
+        'observationAction': _form.observationAction,
+      },
+    );
   }
 
   Future<void> _submit() async {
@@ -376,10 +416,13 @@ class _CreateFieldServiceScreenState extends State<CreateFieldServiceScreen> {
               value: FieldServiceFormState.checklistName,
               label: FieldServiceFormState.checklistName,
             ),
+            AppSelectOption(
+              value: LotoFormState.checklistName,
+              label: LotoFormState.checklistName,
+            ),
           ],
           onChanged: (v) => setState(
-            () => _form.observationAction =
-                v ?? FieldServiceFormState.checklistName,
+            () => _form.observationAction = v ?? '',
           ),
         ),
       ],
@@ -687,7 +730,10 @@ class _CreateFieldServiceScreenState extends State<CreateFieldServiceScreen> {
                 : 'Create Field Service Employees',
             onBack: _goBack,
           ),
-          WorkPermitStepper(currentStep: _step, totalSteps: 3),
+          WorkPermitStepper(
+            currentStep: _step,
+            totalSteps: 3,
+          ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())

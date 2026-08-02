@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/config/app_theme.dart';
+import 'package:insafehands/models/loto_form_state.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/models/work_permit_form_state.dart';
 import 'package:insafehands/services/api_service.dart';
@@ -66,8 +68,12 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
     });
 
     try {
-      final result =
-          await _api.getModuleById(widget.kind.getByIdPath(widget.recordId));
+      final isLoto = widget.kind == ModuleKind.fieldService &&
+          LotoFormState.isLotoRecord(widget.initialItem ?? const {});
+      final path = isLoto
+          ? '${AppConfig.lotoPermitUrl}${AppConfig.getByIdPath}${widget.recordId}'
+          : widget.kind.getByIdPath(widget.recordId);
+      final result = await _api.getModuleById(path);
       if (!mounted) return;
 
       Map<String, dynamic>? record;
@@ -86,7 +92,10 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
       }
 
       record = _mergeMissingFields(record, widget.initialItem);
-      if (widget.kind == ModuleKind.fieldService) {
+      if (isLoto) {
+        record = Map<String, dynamic>.from(record);
+        record[LotoFormState.recordTypeKey] = LotoFormState.recordTypeLoto;
+      } else if (widget.kind == ModuleKind.fieldService) {
         record = await _ensureFieldServiceCheckpoints(record);
       }
 

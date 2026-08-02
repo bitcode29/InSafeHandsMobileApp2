@@ -4,7 +4,7 @@ class AppConfig {
 
   static const String appName = 'InSafeHands';
   static const String welcomeTitle = 'IN Safe Hands';
-  static const String appVersion = '1.0.0.10';
+  static const String appVersion = '1.0.1.2';
   static String get versionLabel => 'Version $appVersion';
 
   /// EHS Test Site API
@@ -32,6 +32,12 @@ class AppConfig {
   static const String checkListServiceUrl = 'CheckListService';
   /// Master checkpoint list for Field Service Employee (MobileWeb `CheckList`).
   static const String checkListUrl = 'CheckList';
+  /// LOTO Permits-CS-FS — MobileWeb `LotoPermit`.
+  static const String lotoPermitUrl = 'LotoPermit';
+  /// Isolation checklist tree — MobileWeb `IsolationsChecklist`.
+  static const String isolationsChecklistUrl = 'IsolationsChecklist';
+  /// Isolation checklist details fallback — MobileWeb `IsolationsChecklistDetail`.
+  static const String isolationsChecklistDetailUrl = 'IsolationsChecklistDetail';
   static const String walkTalkAreaUrl = 'WalkTalkArea';
   static const String observationAreaUrl = 'ObservationArea';
   static const String projectMappingUrl = 'ProjectMapping';

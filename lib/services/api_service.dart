@@ -347,6 +347,25 @@ class ApiService {
     return _listResponse(response);
   }
 
+  /// LOTO isolation parent tree — MobileWeb `IsolationsChecklist`.
+  Future<ApiResponse<List<Map<String, dynamic>>>> getIsolationsChecklists() async {
+    final response = await _client.get(
+      _uri(AppConfig.isolationsChecklistUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
+  /// LOTO isolation details fallback — MobileWeb `IsolationsChecklistDetail`.
+  Future<ApiResponse<List<Map<String, dynamic>>>>
+      getIsolationsChecklistDetails() async {
+    final response = await _client.get(
+      _uri(AppConfig.isolationsChecklistDetailUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
   Future<ApiResponse<dynamic>> createModule({
     required String apiBase,
     required Map<String, dynamic> payload,

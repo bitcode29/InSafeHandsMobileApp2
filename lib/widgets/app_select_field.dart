@@ -22,6 +22,7 @@ class AppSelectField<T> extends StatelessWidget {
     this.placeholder,
     this.enabled = true,
     this.searchable,
+    this.valueLabel,
   });
 
   final String label;
@@ -32,6 +33,8 @@ class AppSelectField<T> extends StatelessWidget {
   final String? placeholder;
   final bool enabled;
   final bool? searchable;
+  /// Shown when [value] is set but not present in [options] (e.g. view/edit).
+  final String? valueLabel;
 
   String get _placeholder => placeholder ?? 'Select $label';
 
@@ -40,6 +43,8 @@ class AppSelectField<T> extends StatelessWidget {
     for (final option in options) {
       if (option.value == value) return option.label;
     }
+    final fallback = valueLabel?.trim();
+    if (fallback != null && fallback.isNotEmpty) return fallback;
     return _placeholder;
   }
 
@@ -213,8 +218,9 @@ class AppSelectField<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasValue =
-        value != null && options.any((option) => option.value == value);
+    final hasValue = value != null &&
+        (options.any((option) => option.value == value) ||
+            (valueLabel?.trim().isNotEmpty ?? false));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

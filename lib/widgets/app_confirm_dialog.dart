@@ -15,12 +15,20 @@ class AppConfirmDialog {
     IconData icon = Icons.help_outline_rounded,
     Color accent = AppColors.brandBlue,
     bool danger = false,
+    /// Optional rich body; when set, used instead of [message].
+    InlineSpan? messageSpan,
   }) async {
     final result = await showDialog<bool>(
       context: context,
       barrierColor: AppColors.brandBlue.withValues(alpha: 0.45),
       builder: (ctx) {
         final tone = danger ? AppColors.danger : accent;
+        final bodyStyle = TextStyle(
+          color: AppColors.brandBlack.withValues(alpha: 0.72),
+          height: 1.4,
+          fontSize: 14.5,
+          fontWeight: FontWeight.w500,
+        );
         return Dialog(
           backgroundColor: Colors.transparent,
           insetPadding: const EdgeInsets.symmetric(horizontal: 28),
@@ -85,16 +93,18 @@ class AppConfirmDialog {
                     ).copyWith(fontWeight: FontWeight.w800, fontSize: 22),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.brandBlack.withValues(alpha: 0.72),
-                      height: 1.4,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w500,
+                  if (messageSpan != null)
+                    Text.rich(
+                      messageSpan,
+                      textAlign: TextAlign.center,
+                      style: bodyStyle,
+                    )
+                  else
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: bodyStyle,
                     ),
-                  ),
                   const SizedBox(height: 24),
                   Row(
                     children: [

@@ -5,7 +5,9 @@ import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/screens/checklist/checklist_screen.dart';
 import 'package:insafehands/screens/dashboard/dashboard_screen.dart';
 import 'package:insafehands/screens/field_service/create_field_service_screen.dart';
+import 'package:insafehands/screens/field_service/create_loto_permit_screen.dart';
 import 'package:insafehands/screens/home/home_shell.dart';
+import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/screens/incident/incident_screen.dart';
 import 'package:insafehands/screens/inspection/approve_inspection_screen.dart';
 import 'package:insafehands/screens/inspection/create_inspection_screen.dart';
@@ -66,6 +68,28 @@ GoRoute _moduleRoutes(ModuleKind kind) {
           );
         },
       ),
+        if (kind == ModuleKind.fieldService)
+        GoRoute(
+          path: 'create-loto',
+          pageBuilder: (context, state) {
+            final extra = state.extra is Map<String, dynamic>
+                ? Map<String, dynamic>.from(state.extra as Map)
+                : <String, dynamic>{};
+            final forceViewOnly = extra['_viewOnly'] == true;
+            final hasRecord = ProjectUsers.asInt(extra['id']) > 0;
+            return NoTransitionPage(
+              child: CreateLotoPermitScreen(
+                activity: hasRecord
+                    ? LotoActivityArgs.fromMap(extra)
+                    : (extra.isEmpty
+                        ? null
+                        : LotoActivityArgs.fromMap(extra)),
+                initialItem: hasRecord ? extra : null,
+                forceViewOnly: forceViewOnly,
+              ),
+            );
+          },
+        ),
       if (kind == ModuleKind.workPermit)
         GoRoute(
           path: 'approve/:id',

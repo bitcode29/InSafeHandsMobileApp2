@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/models/checklist_constants.dart';
+import 'package:insafehands/models/loto_form_state.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/models/work_permit_form_state.dart';
 import 'package:insafehands/utils/project_users.dart';
@@ -249,7 +250,10 @@ class ModuleRichDetailBody extends StatelessWidget {
         ],
         if (kind == ModuleKind.fieldService) ...[
           const SizedBox(height: 12),
-          _fieldServiceCheckPoints(item),
+          if (LotoFormState.isLotoRecord(item))
+            _lotoCheckPoints(item)
+          else
+            _fieldServiceCheckPoints(item),
         ],
         const SizedBox(height: 12),
         if (kind == ModuleKind.workPermit)
@@ -268,6 +272,38 @@ class ModuleRichDetailBody extends StatelessWidget {
                 ],
               ),
               emptyText: 'No initials',
+            ),
+          )
+        else if (kind == ModuleKind.fieldService &&
+            LotoFormState.isLotoRecord(item))
+          _sectionCard(
+            title: 'Attachments',
+            child: Column(
+              children: [
+                _mediaBlock(
+                  'Attachment',
+                  _firstMedia(
+                    item,
+                    const ['attachment', 'issuedImage', 'attach', 'images'],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _mediaBlock(
+                  'Permit Acceptor signature',
+                  _firstMedia(
+                    item,
+                    const ['section2AcceptorSignature'],
+                  ),
+                  emptyText: 'No signature',
+                ),
+                if (_hasMedia(item['issuerSignature'])) ...[
+                  const SizedBox(height: 12),
+                  _mediaBlock(
+                    'Permit Issuer signature',
+                    AttachmentMedia.resolveValue(item['issuerSignature']),
+                  ),
+                ],
+              ],
             ),
           )
         else if (kind == ModuleKind.fieldService)
@@ -761,6 +797,23 @@ class ModuleRichDetailBody extends StatelessWidget {
 
     return _sectionCard(
       title: 'Check Points',
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            _fieldServiceCheckRow(index: i, row: rows[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _lotoCheckPoints(Map<String, dynamic> item) {
+    final rows = _fieldServiceCheckRows(item);
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return _sectionCard(
+      title: 'Isolations Checklist',
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[

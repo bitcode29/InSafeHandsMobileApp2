@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/models/checklist_constants.dart';
+import 'package:insafehands/models/loto_form_state.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/work_permit_history.dart';
 
@@ -674,24 +675,55 @@ extension ModuleKindX on ModuleKind {
           }(),
         ),
       ],
-      ModuleKind.fieldService => [
-        MapEntry('Status', () {
-          final s = ProjectUsers.asInt(item['status']);
-          return switch (s) {
-            0 => 'New',
-            1 => 'Pending',
-            2 => 'Approved',
-            3 => 'Rejected',
-            _ => read('status'),
-          };
-        }()),
-        MapEntry('Time', read('time')),
-        MapEntry('Site Name', read('siteName')),
-        MapEntry('Checklist', read('observationAction')),
-        MapEntry('Activity group', read('activityGroupName')),
-        MapEntry('Activity', read('activityName')),
-        MapEntry('Line Manager', read('lineManagerName')),
-      ],
+      ModuleKind.fieldService => LotoFormState.isLotoRecord(item)
+          ? [
+              MapEntry('Status', () {
+                final s = ProjectUsers.asInt(item['status']);
+                return switch (s) {
+                  1 => 'Open',
+                  2 => 'Closed',
+                  3 => 'Expired',
+                  _ => read('status'),
+                };
+              }()),
+              MapEntry('Checklist', read('observationAction')),
+              MapEntry('Project', read('projectName')),
+              MapEntry('Equipment', read('equipment')),
+              MapEntry('Customer Name & Area', read('area')),
+              MapEntry('Description', read('description')),
+              MapEntry(
+                'Posted LOTO Instruction',
+                item['instruction'] == true ? 'Yes' : 'No',
+              ),
+              MapEntry(
+                'Others',
+                item['others'] == true ? 'Yes' : 'No',
+              ),
+              if (item['others'] == true)
+                MapEntry('Others Description', read('othersDescription')),
+              MapEntry('Line Manager', read('lineManagerName')),
+              MapEntry('Permit Issuer', read('issuer')),
+              MapEntry('Issuer Position', read('issuerPosition')),
+              MapEntry('Other measures', read('otherMeasures')),
+            ]
+          : [
+              MapEntry('Status', () {
+                final s = ProjectUsers.asInt(item['status']);
+                return switch (s) {
+                  0 => 'New',
+                  1 => 'Pending',
+                  2 => 'Approved',
+                  3 => 'Rejected',
+                  _ => read('status'),
+                };
+              }()),
+              MapEntry('Time', read('time')),
+              MapEntry('Site Name', read('siteName')),
+              MapEntry('Checklist', read('observationAction')),
+              MapEntry('Activity group', read('activityGroupName')),
+              MapEntry('Activity', read('activityName')),
+              MapEntry('Line Manager', read('lineManagerName')),
+            ],
       _ => [
         MapEntry(primaryFieldLabel, primaryValueFromItem(item)),
         MapEntry(secondaryFieldLabel, secondaryValueFromItem(item)),
