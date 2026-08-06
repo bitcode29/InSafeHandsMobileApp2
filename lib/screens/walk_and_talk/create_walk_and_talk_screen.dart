@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/models/checklist_constants.dart';
 import 'package:insafehands/models/module_kind.dart';
@@ -20,9 +19,14 @@ import 'package:provider/provider.dart';
 
 /// 3-step Walk & Talk wizard — mirrors MobileWeb `walkandtalk`.
 class CreateWalkAndTalkScreen extends StatefulWidget {
-  const CreateWalkAndTalkScreen({super.key, this.initialItem});
+  const CreateWalkAndTalkScreen({
+    super.key,
+    this.initialItem,
+    this.forceViewOnly = false,
+  });
 
   final Map<String, dynamic>? initialItem;
+  final bool forceViewOnly;
 
   @override
   State<CreateWalkAndTalkScreen> createState() =>
@@ -49,6 +53,8 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
   List<Map<String, dynamic>> _activityGroups = [];
   List<Map<String, dynamic>> _observationAreasAll = [];
   Map<String, dynamic>? _existing;
+
+  bool get _viewOnly => widget.forceViewOnly;
 
   @override
   void initState() {
@@ -187,6 +193,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
   }
 
   Future<void> _pickImage() async {
+    if (_viewOnly) return;
     try {
       final dataUrl = await pickCompressedImageDataUrl();
       if (dataUrl == null) return;
@@ -197,15 +204,30 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
     }
   }
 
+  void _exitToList() {
+    SubmissionHistoryRefresh.go(
+      context,
+      ModuleKind.walkAndTalk.postSaveRoute,
+    );
+  }
+
   void _goBack() {
     if (_step == 1) {
-      context.go(ModuleKind.walkAndTalk.postSaveRoute);
+      _exitToList();
       return;
     }
     setState(() => _step--);
   }
 
   void _goNext() {
+    if (_viewOnly) {
+      if (_step >= 3) {
+        _exitToList();
+        return;
+      }
+      setState(() => _step++);
+      return;
+    }
     _syncControllers();
     final error = _form.validateStep(_step);
     if (error != null) {
@@ -476,15 +498,17 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
     required ValueChanged<int?> onChanged,
     bool required = false,
     bool enabled = true,
+    String? valueLabel,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppSelectField<int>(
         label: label,
-        required: required,
+        required: required && !_viewOnly,
         value: value,
         options: options,
-        enabled: enabled,
+        enabled: enabled && !_viewOnly,
+        valueLabel: valueLabel,
         onChanged: onChanged,
       ),
     );
@@ -495,24 +519,26 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
     required DateTime? value,
     required VoidCallback onTap,
     bool required = false,
+    bool enabled = true,
   }) {
     final hasValue = value != null;
     final text = !hasValue
         ? 'Select date'
         : '${value.year}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+    final canTap = enabled && !_viewOnly;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _label(label, required: required),
+          _label(label, required: required && !_viewOnly),
           Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: onTap,
+              onTap: canTap ? onTap : null,
               borderRadius: BorderRadius.circular(AppFieldDecorations.fieldRadius),
               child: Ink(
-                decoration: AppFieldDecorations.selectBox(),
+                decoration: AppFieldDecorations.selectBox(enabled: canTap),
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -537,11 +563,12 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
                           ),
                         ),
                       ),
-                      Icon(
-                        Icons.edit_calendar_outlined,
-                        size: 18,
-                        color: AppColors.brandBlue.withValues(alpha: 0.7),
-                      ),
+                      if (canTap)
+                        Icon(
+                          Icons.edit_calendar_outlined,
+                          size: 18,
+                          color: AppColors.brandBlue.withValues(alpha: 0.7),
+                        ),
                     ],
                   ),
                 ),
@@ -567,6 +594,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
           _label(label, required: required),
           TextField(
             controller: controller,
+            readOnly: _viewOnly,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: _inputDecoration(
@@ -697,7 +725,9 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
       child: Column(
         children: [
           PageSubHeader(
-            title: _form.id > 0 ? 'Edit Walk & Talk' : 'Create Walk & Talk',
+            title: _viewOnly
+                ? 'View Walk & Talk'
+                : (_form.id > 0 ? 'Edit Walk & Talk' : 'Create Walk & Talk'),
             onBack: _goBack,
           ),
           WorkPermitStepper(currentStep: _step, totalSteps: 3),
@@ -756,7 +786,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: Text(_step == 1 ? 'Cancel' : 'Back'),
+                child: Text(_step == 1 ? (_viewOnly ? 'Close' : 'Cancel') : 'Back'),
               ),
             ),
             const SizedBox(width: 12),
@@ -779,7 +809,9 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2.5),
                       )
                     : Text(
-                        _step == 3 ? 'Submit' : 'Next',
+                        _viewOnly
+                            ? (_step == 3 ? 'Done' : 'Next')
+                            : (_step == 3 ? 'Submit' : 'Next'),
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
               ),
@@ -805,6 +837,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
             label: 'Activity Group',
             required: true,
             value: _form.activityGroupId == 0 ? null : _form.activityGroupId,
+            valueLabel: _existing?['activityGroupName']?.toString(),
             options: _activityGroups
                 .map(
                   (g) => AppSelectOption<int>(
@@ -825,6 +858,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
             required: true,
             enabled: _form.activityGroupId > 0,
             value: _form.activityId == 0 ? null : _form.activityId,
+            valueLabel: _existing?['activityName']?.toString(),
             options: activities
                 .map(
                   (a) => AppSelectOption<int>(
@@ -839,10 +873,12 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: AppSelectField<String>(
               label: 'Checklist',
-              required: true,
+              required: !_viewOnly,
+              enabled: !_viewOnly,
               value: _form.observationAction.isEmpty
                   ? null
                   : _form.observationAction,
+              valueLabel: _form.checklistLabel,
               options: ChecklistConstants.walkAndTalkChecklists
                   .map(
                     (c) => AppSelectOption<String>(
@@ -887,6 +923,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
             label: 'Project scope',
             required: true,
             value: _form.projectId == 0 ? null : _form.projectId,
+            valueLabel: _existing?['projectName']?.toString(),
             options: _projects
                 .map(
                   (p) => AppSelectOption<int>(
@@ -908,6 +945,8 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
             required: true,
             enabled: _form.projectId > 0,
             value: _form.selectedUserId == 0 ? null : _form.selectedUserId,
+            valueLabel: _existing?['selectedUserName']?.toString() ??
+                _existing?['designation']?.toString(),
             options: roles
                 .map(
                   (r) => AppSelectOption<int>(
@@ -928,6 +967,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
             required: true,
             enabled: _form.selectedUserId > 0,
             value: _form.assignTo == 0 ? null : _form.assignTo,
+            valueLabel: _existing?['assignToName']?.toString(),
             options: users
                 .map(
                   (u) => AppSelectOption<int>(
@@ -1054,6 +1094,7 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
           _label('Summary'),
           TextField(
             controller: _summaryController,
+            readOnly: _viewOnly,
             maxLines: 3,
             decoration: _inputDecoration(
               hint: 'Add a brief summary…',
@@ -1182,42 +1223,117 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
           ),
           const SizedBox(height: 10),
           _label('Status'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: WalkAndTalkFormState.statusOptions.map((opt) {
-              final selected = item.status == opt.value;
-              return ChoiceChip(
-                label: Text(
-                  '${opt.label} (${opt.score})',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: selected ? Colors.white : AppColors.brandBlue,
+          Row(
+            children: [
+              for (var i = 0;
+                  i < WalkAndTalkFormState.statusOptions.length;
+                  i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final opt = WalkAndTalkFormState.statusOptions[i];
+                      final selected = item.status == opt.value;
+                      return Material(
+                        color: selected
+                            ? AppColors.brandBlue
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: _viewOnly
+                              ? null
+                              : () => setState(() => item.status = opt.value),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: selected
+                                    ? AppColors.brandBlue
+                                    : AppColors.brandBlue
+                                        .withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (selected) ...[
+                                  const Icon(
+                                    Icons.check,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 2),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    '${opt.label} (${opt.score})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: selected
+                                          ? Colors.white
+                                          : AppColors.brandBlue,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-                selected: selected,
-                selectedColor: AppColors.brandBlue,
-                backgroundColor: Colors.white,
-                side: BorderSide(
-                  color: selected
-                      ? AppColors.brandBlue
-                      : AppColors.brandBlue.withValues(alpha: 0.25),
-                ),
-                onSelected: (_) {
-                  setState(() => item.status = opt.value);
-                },
-              );
-            }).toList(),
+              ],
+            ],
           ),
           const SizedBox(height: 10),
-          _label('Remarks'),
-          TextFormField(
-            key: ValueKey('remark_${item.id}'),
-            initialValue: item.remark,
-            maxLines: 2,
-            onChanged: (v) => item.remark = v,
-            decoration: _inputDecoration(hint: 'Enter remarks…'),
+          Row(
+            children: [
+              Switch.adaptive(
+                value: item.showRemark,
+                activeThumbColor: AppColors.brandYellow,
+                activeTrackColor:
+                    AppColors.brandYellow.withValues(alpha: 0.55),
+                onChanged: _viewOnly
+                    ? null
+                    : (on) => setState(() {
+                          item.showRemark = on;
+                          if (!on) item.remark = '';
+                        }),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'Add Remark (optional)',
+                style: TextStyle(
+                  color: Colors.grey.shade700,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
+          if (item.showRemark ||
+              (_viewOnly && item.remark.trim().isNotEmpty)) ...[
+            const SizedBox(height: 4),
+            _label('Remarks'),
+            TextFormField(
+              key: ValueKey('remark_${item.id}'),
+              initialValue: item.remark,
+              enabled: !_viewOnly,
+              maxLines: 2,
+              onChanged: (v) => item.remark = v,
+              decoration: _inputDecoration(hint: 'Enter remarks…'),
+            ),
+          ],
         ],
       ),
     );
@@ -1272,36 +1388,44 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Row(
+                            Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.check_circle,
                                   color: Color(0xFF2E7D32),
                                   size: 18,
                                 ),
-                                SizedBox(width: 6),
+                                const SizedBox(width: 6),
                                 Text(
-                                  'Tap to replace attachment',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                  _viewOnly
+                                      ? 'Attachment on file'
+                                      : 'Tap to replace attachment',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ],
                             ),
                           ],
                         ),
                       )
-                    : const Column(
+                    : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            Icons.add_a_photo_outlined,
+                            _viewOnly
+                                ? Icons.hide_image_outlined
+                                : Icons.add_a_photo_outlined,
                             size: 36,
                             color: AppColors.brandBlue,
                           ),
-                          SizedBox(height: 8),
+                          const SizedBox(height: 8),
                           Text(
-                            'Add attachment',
-                            style: TextStyle(
+                            _viewOnly
+                                ? 'No attachment'
+                                : 'Add attachment',
+                            style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               color: AppColors.brandBlue,
                             ),
@@ -1319,10 +1443,26 @@ class _CreateWalkAndTalkScreenState extends State<CreateWalkAndTalkScreen> {
         title: 'Initials',
         subtitle: 'Sign to confirm this submission',
         children: [
-          SignaturePadField(
-            initialData: _form.signature.isEmpty ? null : _form.signature,
-            onSignatureChanged: (v) => setState(() => _form.signature = v),
-          ),
+          if (_viewOnly)
+            (_form.signature.trim().isEmpty
+                ? Text(
+                    'No signature on file.',
+                    style: TextStyle(color: Colors.grey.shade700),
+                  )
+                : Image.memory(
+                    Uri.parse(_form.signature).data!.contentAsBytes(),
+                    height: 100,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, error, stack) => Text(
+                      'Signature on file',
+                      style: TextStyle(color: Colors.grey.shade700),
+                    ),
+                  ))
+          else
+            SignaturePadField(
+              initialData: _form.signature.isEmpty ? null : _form.signature,
+              onSignatureChanged: (v) => setState(() => _form.signature = v),
+            ),
           const SizedBox(height: 4),
         ],
       ),

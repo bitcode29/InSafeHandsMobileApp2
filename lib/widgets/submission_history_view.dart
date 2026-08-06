@@ -317,6 +317,24 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
           ? item['siteName'].toString()
           : '-';
     }
+    if (_selected == ModuleKind.walkAndTalk) {
+      final type = ChecklistConstants.labelForValue(
+        ChecklistConstants.walkAndTalkChecklists,
+        item['areaType'] ?? item['observationAction'],
+      ).trim();
+      if (type.isEmpty || type == '0') {
+        // areaType bool-style from older APIs
+        final areaType = item['areaType'];
+        if (areaType == true || areaType?.toString() == 'true') {
+          return 'Walk & talk';
+        }
+        if (areaType == false || areaType?.toString() == 'false') {
+          return 'Areas';
+        }
+        return '-';
+      }
+      return type;
+    }
     return item['location']?.toString() ?? '-';
   }
 
@@ -565,7 +583,9 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                 location: _cardLocation(item),
                                 locationIcon: _selected == ModuleKind.toolboxTalk
                                     ? Icons.apartment_outlined
-                                    : Icons.location_on_outlined,
+                                    : (_selected == ModuleKind.walkAndTalk
+                                        ? Icons.category_outlined
+                                        : Icons.location_on_outlined),
                                 typeLabel: _selected == ModuleKind.toolboxTalk
                                     ? ChecklistConstants.labelForValue(
                                         ChecklistConstants.toolboxTalkChecklists,
@@ -597,6 +617,12 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                     ? _selected.historyStatusLabel(item)
                                     : null,
                                 actionLabel: actionLabel,
+                                actionColor: actionLabel == null
+                                    ? null
+                                    : _historyActionColorForItem(
+                                        actionLabel,
+                                        item,
+                                      ),
                                 onAction: actionLabel == null
                                     ? null
                                     : () => _onHistoryAction(item),
@@ -610,6 +636,29 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
       ],
     );
   }
+
+  Color _historyActionColorForItem(String label, Map<String, dynamic> item) {
+    // MobileWeb Walk & Talk / TBT / Suggestion: unread = primary, read = success.
+    if (_selected == ModuleKind.walkAndTalk ||
+        _selected == ModuleKind.toolboxTalk ||
+        _selected == ModuleKind.suggestion) {
+      final isRead = item['isRead'] == true ||
+          item['isRead'] == 1 ||
+          item['isRead']?.toString().toLowerCase() == 'true';
+      if (isRead) return const Color(0xFF2E7D32);
+      return AppColors.brandBlue;
+    }
+    return _historyActionColorStatic(label);
+  }
+}
+
+Color _historyActionColorStatic(String label) {
+  final key = label.toLowerCase();
+  if (key.contains('pending')) return const Color(0xFFE6A800);
+  if (key.contains('approved')) return const Color(0xFF2E7D32);
+  if (key.contains('rejected')) return AppColors.danger;
+  if (key == 'edit' || key.startsWith('raised')) return AppColors.brandBlue;
+  return AppColors.brandBlue;
 }
 
 class _SubmissionCard extends StatelessWidget {
@@ -625,6 +674,7 @@ class _SubmissionCard extends StatelessWidget {
     this.typeLabel,
     this.status,
     this.actionLabel,
+    this.actionColor,
     this.onAction,
     this.onDelete,
   });
@@ -640,6 +690,7 @@ class _SubmissionCard extends StatelessWidget {
   final String initiatedBy;
   final String? status;
   final String? actionLabel;
+  final Color? actionColor;
   final VoidCallback? onAction;
   final VoidCallback? onDelete;
 
@@ -733,7 +784,7 @@ class _SubmissionCard extends StatelessWidget {
           const SizedBox(height: 12),
           if (actionLabel != null)
             Material(
-              color: _historyActionColor(actionLabel!),
+              color: actionColor ?? _historyActionColor(actionLabel!),
               borderRadius: BorderRadius.circular(10),
               child: InkWell(
                 onTap: onAction,
@@ -780,14 +831,7 @@ class _SubmissionCard extends StatelessWidget {
     );
   }
 
-  Color _historyActionColor(String label) {
-    final key = label.toLowerCase();
-    if (key.contains('pending')) return const Color(0xFFE6A800);
-    if (key.contains('approved')) return const Color(0xFF2E7D32);
-    if (key.contains('rejected')) return AppColors.danger;
-    if (key == 'edit' || key.startsWith('raised')) return AppColors.brandBlue;
-    return AppColors.brandBlue;
-  }
+  Color _historyActionColor(String label) => _historyActionColorStatic(label);
 
   IconData _historyActionIcon(String label) {
     final key = label.toLowerCase();

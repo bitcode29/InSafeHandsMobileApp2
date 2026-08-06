@@ -16,6 +16,8 @@ import 'package:insafehands/screens/module/create_module_screen.dart';
 import 'package:insafehands/screens/near_miss/create_near_miss_screen.dart';
 import 'package:insafehands/screens/module/module_screen.dart';
 import 'package:insafehands/screens/module/module_view_screen.dart';
+import 'package:insafehands/screens/safety_improvement/create_safety_improvement_screen.dart';
+import 'package:insafehands/screens/safety_improvement/show_safety_improvement_screen.dart';
 import 'package:insafehands/screens/notifications/notification_detail_screen.dart';
 import 'package:insafehands/screens/notifications/notifications_screen.dart';
 import 'package:insafehands/screens/profile/profile_screen.dart';
@@ -51,13 +53,25 @@ GoRoute _moduleRoutes(ModuleKind kind) {
             );
           }
           if (kind == ModuleKind.walkAndTalk) {
+            final extra = initialItem == null
+                ? <String, dynamic>{}
+                : Map<String, dynamic>.from(initialItem);
+            final forceViewOnly = extra['_viewOnly'] == true;
             return NoTransitionPage(
-              child: CreateWalkAndTalkScreen(initialItem: initialItem),
+              child: CreateWalkAndTalkScreen(
+                initialItem: initialItem,
+                forceViewOnly: forceViewOnly,
+              ),
             );
           }
           if (kind == ModuleKind.fieldService) {
             return NoTransitionPage(
               child: CreateFieldServiceScreen(initialItem: initialItem),
+            );
+          }
+          if (kind == ModuleKind.safetyImprovement) {
+            return NoTransitionPage(
+              child: CreateSafetyImprovementScreen(initialItem: initialItem),
             );
           }
           return NoTransitionPage(
@@ -111,8 +125,26 @@ GoRoute _moduleRoutes(ModuleKind kind) {
         pageBuilder: (context, state) {
           final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
           final initialItem = state.extra is Map<String, dynamic>
-              ? state.extra as Map<String, dynamic>
-              : null;
+              ? Map<String, dynamic>.from(state.extra as Map)
+              : <String, dynamic>{'id': id};
+          initialItem['id'] = initialItem['id'] ?? id;
+          if (kind == ModuleKind.walkAndTalk) {
+            initialItem['_viewOnly'] = true;
+            return NoTransitionPage(
+              child: CreateWalkAndTalkScreen(
+                initialItem: initialItem,
+                forceViewOnly: true,
+              ),
+            );
+          }
+          if (kind == ModuleKind.safetyImprovement) {
+            return NoTransitionPage(
+              child: ShowSafetyImprovementScreen(
+                recordId: id,
+                initialItem: initialItem,
+              ),
+            );
+          }
           return NoTransitionPage(
             child: ModuleViewScreen(
               kind: kind,

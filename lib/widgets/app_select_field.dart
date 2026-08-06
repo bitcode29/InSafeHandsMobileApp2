@@ -39,10 +39,13 @@ class AppSelectField<T> extends StatelessWidget {
   String get _placeholder => placeholder ?? 'Select $label';
 
   String get _summary {
-    if (value == null) return _placeholder;
-    for (final option in options) {
-      if (option.value == value) return option.label;
+    if (value != null) {
+      for (final option in options) {
+        if (option.value == value) return option.label;
+      }
     }
+    // Show persisted labels even when the matching option/id is missing
+    // (common for edit forms where role id is UI-only on the server).
     final fallback = valueLabel?.trim();
     if (fallback != null && fallback.isNotEmpty) return fallback;
     return _placeholder;

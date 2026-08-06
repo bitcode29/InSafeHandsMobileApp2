@@ -552,6 +552,26 @@ class _CreateLotoPermitScreenState extends State<CreateLotoPermitScreen> {
     });
   }
 
+  /// Permit Issuer time — editable on Create only.
+  Future<void> _pickIssuerTime() async {
+    if (_isEdit || _viewOnly || _frozen) return;
+    final current = _form.issueDateTime ?? DateTime.now();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _form.issueDateTime = DateTime(
+        current.year,
+        current.month,
+        current.day,
+        picked.hour,
+        picked.minute,
+      );
+    });
+  }
+
   void _addAcceptor() {
     if (_frozen) return;
     final name = _acceptorNameController.text.trim();
@@ -1437,7 +1457,15 @@ class _CreateLotoPermitScreenState extends State<CreateLotoPermitScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _label('Time'),
-                          _readOnlyBox(timeStr),
+                          // Time editable on Create only — locked for Edit / View.
+                          if (!_isEdit && !_viewOnly && !_frozen)
+                            OutlinedButton.icon(
+                              onPressed: _pickIssuerTime,
+                              icon: const Icon(Icons.access_time, size: 18),
+                              label: Text(timeStr),
+                            )
+                          else
+                            _readOnlyBox(timeStr),
                         ],
                       ),
                     ),

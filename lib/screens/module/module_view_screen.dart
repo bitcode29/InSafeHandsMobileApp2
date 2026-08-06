@@ -97,6 +97,8 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
         record[LotoFormState.recordTypeKey] = LotoFormState.recordTypeLoto;
       } else if (widget.kind == ModuleKind.fieldService) {
         record = await _ensureFieldServiceCheckpoints(record);
+      } else if (widget.kind == ModuleKind.safetyImprovement) {
+        record = await _ensureSisHazardMaps(record);
       }
 
       var groups = <PrecautionGroup>[];
@@ -119,15 +121,19 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
     } catch (_) {
       if (!mounted) return;
       if (widget.initialItem != null) {
+        var fallback = widget.initialItem!;
+        if (widget.kind == ModuleKind.safetyImprovement) {
+          fallback = await _ensureSisHazardMaps(fallback);
+        }
         final groups = widget.kind == ModuleKind.workPermit
-            ? await _loadPrecautions(widget.initialItem!)
+            ? await _loadPrecautions(fallback)
             : <PrecautionGroup>[];
         final talkTypes = widget.kind == ModuleKind.toolboxTalk
             ? await _loadToolboxTalkTypes()
             : <Map<String, dynamic>>[];
         if (!mounted) return;
         setState(() {
-          _item = widget.initialItem;
+          _item = fallback;
           _precautionGroups = groups;
           _toolboxTalkTypes = talkTypes;
           _loading = false;
@@ -206,12 +212,114 @@ class _ModuleViewScreenState extends State<ModuleViewScreen> {
       'siteName',
       'lineManagerName',
       'observationAction',
+      'projectName',
+      'location',
+      'description',
+      'improvement',
+      'segment',
+      'assignDesignation',
+      'assignUserName',
+      'assuedUserName',
+      'assuedImages',
+      'assuedSignature',
+      'assignImages',
+      'assignSignature',
+      'assignDescription',
+      'safetyImprovmentMaps',
+      'safetyImprovementMaps',
     ]) {
       if (isBlank(merged[key]) && !isBlank(initial[key])) {
         merged[key] = initial[key];
       }
     }
     return merged;
+  }
+
+  /// Prefer saved SIS hazard maps; fill names from SafetyCondition master when needed.
+  Future<Map<String, dynamic>> _ensureSisHazardMaps(
+    Map<String, dynamic> record,
+  ) async {
+    final saved = _normalizeSisHazardMaps(
+      record['safetyImprovmentMaps'] ??
+          record['safetyImprovementMaps'] ??
+          record['SafetyImprovmentMaps'],
+    );
+
+    List<Map<String, dynamic>> master = const [];
+    try {
+      final result = await _api.getSafetyConditions();
+      master = result.data ?? const [];
+    } catch (_) {}
+
+    if (master.isNotEmpty) {
+      final byConditionId = <int, Map<String, dynamic>>{};
+      for (final row in saved) {
+        final id = ProjectUsers.asInt(
+          row['conditionId'] ?? row['ConditionId'],
+        );
+        if (id > 0) byConditionId[id] = row;
+      }
+
+      final maps = <Map<String, dynamic>>[];
+      for (final row in master) {
+        final conditionId = ProjectUsers.asInt(row['id'] ?? row['conditionId']);
+        if (conditionId <= 0) continue;
+        final name = (row['condition'] ??
+                row['conditionName'] ??
+                row['name'] ??
+                '')
+            .toString()
+            .trim();
+        if (name.isEmpty) continue;
+        final match = byConditionId[conditionId];
+        maps.add({
+          'id': ProjectUsers.asInt(match?['id']),
+          'conditionId': conditionId,
+          'conditionName': name,
+          'improvmentId': ProjectUsers.asInt(
+            match?['improvmentId'] ?? match?['improvementId'] ?? record['id'],
+          ),
+          'isCheck': _asBool(match?['isCheck'] ?? match?['IsCheck']),
+          'userIsCheck':
+              _asBool(match?['userIsCheck'] ?? match?['UserIsCheck']),
+          'checkDate': match?['checkDate'] ?? '',
+          'isDelete': row['isDelete'] ?? false,
+        });
+      }
+      if (maps.isNotEmpty) {
+        return Map<String, dynamic>.from(record)
+          ..['safetyImprovmentMaps'] = maps;
+      }
+    }
+
+    if (saved.isNotEmpty) {
+      return Map<String, dynamic>.from(record)
+        ..['safetyImprovmentMaps'] = saved;
+    }
+    return record;
+  }
+
+  List<Map<String, dynamic>> _normalizeSisHazardMaps(dynamic raw) {
+    var maps = raw;
+    if (maps is String && maps.trim().isNotEmpty) {
+      try {
+        maps = jsonDecode(maps);
+      } catch (_) {
+        return const [];
+      }
+    }
+    if (maps is! List) return const [];
+    return maps
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  bool _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final text = value?.toString().trim().toLowerCase() ?? '';
+    return text == 'true' || text == '1' || text == 'yes';
   }
 
   Future<Map<String, dynamic>> _ensureFieldServiceCheckpoints(

@@ -347,6 +347,15 @@ class ApiService {
     return _listResponse(response);
   }
 
+  /// SIS hazard conditions master — MobileWeb `SafetyCondition`.
+  Future<ApiResponse<List<Map<String, dynamic>>>> getSafetyConditions() async {
+    final response = await _client.get(
+      _uri(AppConfig.safetyConditionUrl),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
   /// LOTO isolation parent tree — MobileWeb `IsolationsChecklist`.
   Future<ApiResponse<List<Map<String, dynamic>>>> getIsolationsChecklists() async {
     final response = await _client.get(
@@ -423,6 +432,19 @@ class ApiService {
   }) async {
     final response = await _client.post(
       _uri('${AppConfig.inspectionUrl}${AppConfig.changeStatusPath}'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode(payload),
+    );
+
+    return _mutationResponse(response);
+  }
+
+  /// SIS approve / reject — MobileWeb `SafetyImprovment/ChangeStatus`.
+  Future<ApiResponse<dynamic>> changeSafetyImprovementStatus({
+    required Map<String, dynamic> payload,
+  }) async {
+    final response = await _client.post(
+      _uri('${AppConfig.safetyImprovementUrl}${AppConfig.changeStatusPath}'),
       headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
       body: jsonEncode(payload),
     );

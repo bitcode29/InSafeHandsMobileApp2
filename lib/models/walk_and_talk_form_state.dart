@@ -10,13 +10,17 @@ class WalkTalkObservationItem {
     required this.name,
     this.status = 0,
     this.remark = '',
-  });
+    bool? showRemark,
+  }) : showRemark = showRemark ?? remark.trim().isNotEmpty;
 
   final int id;
   final int typeId;
   final String name;
   int status;
   String remark;
+
+  /// UI-only: whether the optional remark textarea is shown.
+  bool showRemark;
 
   factory WalkTalkObservationItem.fromApi(Map<String, dynamic> raw) {
     return WalkTalkObservationItem(
@@ -34,6 +38,7 @@ class WalkTalkObservationItem {
         name: name,
         status: status,
         remark: remark,
+        showRemark: showRemark,
       );
 }
 
@@ -114,9 +119,9 @@ class WalkAndTalkFormState {
     id = ProjectUsers.asInt(item['id']);
     activityGroupId = ProjectUsers.asInt(item['activityGroupId']);
     activityId = ProjectUsers.asInt(item['activityId']);
-    observationAction = (item['areaType'] ?? item['observationAction'])
-            ?.toString() ??
-        '';
+    observationAction = _normalizeChecklistValue(
+      item['areaType'] ?? item['observationAction'],
+    );
 
     projectId = ProjectUsers.asInt(item['projectId']);
     selectedUserId = ProjectUsers.asInt(item['selectedUserId']);
@@ -140,6 +145,13 @@ class WalkAndTalkFormState {
     signature = (item['signature'] ?? item['issuedSignature'])?.toString() ?? '';
   }
 
+  static String _normalizeChecklistValue(dynamic raw) {
+    if (raw == true || raw?.toString().toLowerCase() == 'true') return '1';
+    if (raw == false || raw?.toString().toLowerCase() == 'false') return '0';
+    final s = raw?.toString().trim() ?? '';
+    return s;
+  }
+
   void applyObservationMap(List? observationMap) {
     if (observationMap == null || observationMap.isEmpty) return;
     for (final item in observationItems) {
@@ -148,6 +160,7 @@ class WalkAndTalkFormState {
         if (ProjectUsers.asInt(raw['observationAreaId']) == item.id) {
           item.status = ProjectUsers.asInt(raw['status']);
           item.remark = raw['remark']?.toString() ?? '';
+          item.showRemark = item.remark.trim().isNotEmpty;
           break;
         }
       }

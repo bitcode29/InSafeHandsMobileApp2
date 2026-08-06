@@ -101,6 +101,7 @@ class ModuleRichDetailBody extends StatelessWidget {
         key.contains('concern') ||
         key.contains('description') ||
         key.contains('improvement') ||
+        key.contains('safety issue') ||
         key.contains('summary') ||
         key.contains('key points') ||
         key.contains('remarks');
@@ -129,6 +130,7 @@ class ModuleRichDetailBody extends StatelessWidget {
         _dateLabel(item['date'] ?? item['creatdDate'] ?? item['issuedDate']);
     final time = _text(item['time']);
     final fields = kind.viewDetailFields(item);
+    final isSis = kind == ModuleKind.safetyImprovement;
     final overviewKeys = {
       'ID',
       'Location',
@@ -143,21 +145,27 @@ class ModuleRichDetailBody extends StatelessWidget {
       'Status',
       'Time',
     };
-    final overview = fields
-        .where((f) => overviewKeys.contains(f.key))
-        .where(
-          (f) =>
-              f.key != 'ID' &&
-              f.key != 'Status' &&
-              f.key != 'Date' &&
-              f.key != 'Time' &&
-              f.key != 'Location' &&
-              f.key != 'Project' &&
-              !(kind == ModuleKind.toolboxTalk && f.key == 'Type'),
-        )
-        .toList();
-    final details =
-        fields.where((f) => !overviewKeys.contains(f.key)).toList();
+    // SIS Take Action mirrors MobileWeb show form — keep Details full (not hero-only).
+    final overview = isSis
+        ? <MapEntry<String, String>>[]
+        : fields
+            .where((f) => overviewKeys.contains(f.key))
+            .where(
+              (f) =>
+                  f.key != 'ID' &&
+                  f.key != 'Status' &&
+                  f.key != 'Date' &&
+                  f.key != 'Time' &&
+                  f.key != 'Location' &&
+                  f.key != 'Project' &&
+                  !(kind == ModuleKind.toolboxTalk && f.key == 'Type'),
+            )
+            .toList();
+    final details = isSis
+        ? fields
+            .where((f) => f.key != 'ID' && f.key != 'Status')
+            .toList()
+        : fields.where((f) => !overviewKeys.contains(f.key)).toList();
     final riskFields = details.where((f) => _isRiskField(f.key)).toList();
     final otherDetails =
         details.where((f) => !_isRiskField(f.key)).toList();
@@ -255,6 +263,10 @@ class ModuleRichDetailBody extends StatelessWidget {
           else
             _fieldServiceCheckPoints(item),
         ],
+        if (kind == ModuleKind.safetyImprovement) ...[
+          const SizedBox(height: 12),
+          _sisHazardConditions(item),
+        ],
         const SizedBox(height: 12),
         if (kind == ModuleKind.workPermit)
           WorkPermitAttachmentPanels(permit: item)
@@ -272,6 +284,55 @@ class ModuleRichDetailBody extends StatelessWidget {
                 ],
               ),
               emptyText: 'No initials',
+            ),
+          )
+        else if (kind == ModuleKind.safetyImprovement)
+          _sectionCard(
+            title: 'Attachments',
+            child: Column(
+              children: [
+                _mediaBlock(
+                  'Attachment',
+                  _firstMedia(
+                    item,
+                    const [
+                      'assuedImages',
+                      'issuedImage',
+                      'issuedImages',
+                      'attach',
+                      'images',
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _mediaBlock(
+                  'Initial Of',
+                  _firstMedia(
+                    item,
+                    const [
+                      'assuedSignature',
+                      'issuedSignature',
+                      'signature',
+                    ],
+                  ),
+                  emptyText: 'No initials',
+                ),
+                if (_hasMedia(item['assignImages'])) ...[
+                  const SizedBox(height: 12),
+                  _mediaBlock(
+                    'Action attachment',
+                    AttachmentMedia.resolveValue(item['assignImages']),
+                  ),
+                ],
+                if (_hasMedia(item['assignSignature'])) ...[
+                  const SizedBox(height: 12),
+                  _mediaBlock(
+                    'Action initials',
+                    AttachmentMedia.resolveValue(item['assignSignature']),
+                    emptyText: 'No initials',
+                  ),
+                ],
+              ],
             ),
           )
         else if (kind == ModuleKind.fieldService &&
@@ -788,6 +849,97 @@ class ModuleRichDetailBody extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _sisHazardConditions(Map<String, dynamic> item) {
+    final rows = _sisHazardRows(item);
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return _sectionCard(
+      title: 'Hazard (Unsafe Act/Unsafe Condition)',
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            _sisHazardRow(row: rows[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _sisHazardRows(Map<String, dynamic> item) {
+    dynamic maps = item['safetyImprovmentMaps'] ??
+        item['safetyImprovementMaps'] ??
+        item['SafetyImprovmentMaps'];
+
+    if (maps is String && maps.trim().isNotEmpty) {
+      try {
+        maps = jsonDecode(maps);
+      } catch (_) {}
+    }
+    if (maps is! List) return const [];
+
+    return maps
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((e) {
+          final name = (e['conditionName'] ??
+                  e['condition'] ??
+                  e['name'] ??
+                  '')
+              .toString()
+              .trim();
+          if (name.isEmpty) return false;
+          // MobileWeb show only lists issuer-selected hazards (isCheck).
+          return _asBool(e['isCheck']) || _asBool(e['IsCheck']);
+        })
+        .toList();
+  }
+
+  bool _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final text = value?.toString().trim().toLowerCase() ?? '';
+    return text == 'true' || text == '1' || text == 'yes';
+  }
+
+  Widget _sisHazardRow({required Map<String, dynamic> row}) {
+    final name = (row['conditionName'] ??
+            row['condition'] ??
+            row['name'] ??
+            '')
+        .toString();
+    final userChecked =
+        _asBool(row['userIsCheck']) || _asBool(row['UserIsCheck']);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(
+            name,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: userChecked
+                  ? const Color(0xFF1B7A3D)
+                  : const Color(0xFFB42318),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Icon(
+          userChecked
+              ? Icons.check_box
+              : Icons.check_box_outline_blank,
+          size: 22,
+          color: userChecked
+              ? const Color(0xFF1B7A3D)
+              : AppColors.brandBlue.withValues(alpha: 0.45),
+        ),
+      ],
     );
   }
 

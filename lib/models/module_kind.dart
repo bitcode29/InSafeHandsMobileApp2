@@ -148,7 +148,8 @@ extension ModuleKindX on ModuleKind {
       this == ModuleKind.inspection ||
       this == ModuleKind.nearMiss ||
       this == ModuleKind.toolboxTalk ||
-      this == ModuleKind.fieldService;
+      this == ModuleKind.fieldService ||
+      this == ModuleKind.safetyImprovement;
 
   /// Compact label under top icons (Auth0App style).
   String get shortName => switch (this) {
@@ -218,7 +219,7 @@ extension ModuleKindX on ModuleKind {
       return switch (this) {
         ModuleKind.suggestion => isRead || creatorId == userId,
         ModuleKind.toolboxTalk => !isRead && creatorId == userId,
-        ModuleKind.walkAndTalk => isRead || creatorId == userId,
+        ModuleKind.walkAndTalk => !isRead && creatorId == userId,
         _ => false,
       };
     }
@@ -518,6 +519,66 @@ extension ModuleKindX on ModuleKind {
         if (value != '-') return value;
       }
       return '-';
+    }
+
+    String narrative(String Function() prefer, List<String> keys) {
+      final preferred = prefer().trim();
+      if (preferred.isNotEmpty) return preferred;
+      return firstNonEmpty(keys);
+    }
+
+    // SIS Take Action / View — MobileWeb Show-Safety-Improvement + create fields.
+    if (this == ModuleKind.safetyImprovement) {
+      return [
+        MapEntry('ID', read('id')),
+        MapEntry('Status', read('status')),
+        MapEntry('Project Name', firstNonEmpty(const ['projectName'])),
+        MapEntry('Segment', read('segment')),
+        MapEntry(
+          'Date',
+          firstNonEmpty(const [
+            'date',
+            'creatdDate',
+            'issuedDate',
+            'createdDate',
+          ]),
+        ),
+        MapEntry('Time', read('time')),
+        MapEntry(
+          'Issued To',
+          firstNonEmpty(const ['assignDesignation', 'userRoleName']),
+        ),
+        MapEntry(
+          'Chosen User',
+          firstNonEmpty(const ['assignUserName', 'assignToName']),
+        ),
+        MapEntry('Location', read('location')),
+        MapEntry(
+          'Safety Issue',
+          narrative(
+            () => primaryValueFromItem(item),
+            const ['description', 'issue', 'concern'],
+          ),
+        ),
+        MapEntry(
+          'Recommended Action',
+          narrative(
+            () => secondaryValueFromItem(item),
+            const ['improvement', 'action', 'recommendedAction'],
+          ),
+        ),
+        MapEntry('Initiated for', initiatedForLabel(item)),
+        MapEntry(
+          'Initiated by',
+          firstNonEmpty(const [
+            'assuedUserName',
+            'issuedUserName',
+            'issuedName',
+            'createdBy',
+            'seName',
+          ]),
+        ),
+      ];
     }
 
     final common = <MapEntry<String, String>>[
