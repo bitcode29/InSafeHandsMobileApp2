@@ -23,6 +23,10 @@ class AppConfig {
   static const String userUrl = 'User';
   static const String userProfileUrl = 'User/Profile';
   static String userGetById(int id) => 'User/GetById/$id';
+  /// APK role matrix — MobileWeb `UserRoleAccess/getApkRolesByUser/{userId}`.
+  static const String roleAccessUrl = 'UserRoleAccess';
+  static String apkRolesByUser(int userId) =>
+      '$roleAccessUrl/getApkRolesByUser/$userId';
   static const String inspectionUrl = 'Inspection';
   static const String suggestionUrl = 'Suggestion';
   static const String nearMissUrl = 'NearMiss';

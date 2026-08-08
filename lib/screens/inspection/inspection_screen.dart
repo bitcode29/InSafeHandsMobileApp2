@@ -3,7 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/models/module_kind.dart';
+import 'package:insafehands/providers/role_access_provider.dart';
+import 'package:insafehands/widgets/access_denied_panel.dart';
 import 'package:insafehands/widgets/submission_history_view.dart';
+import 'package:provider/provider.dart';
 
 /// EHS Inspection with Auth0App-style top icons.
 class InspectionScreen extends StatefulWidget {
@@ -80,6 +83,24 @@ class _InspectionCreateTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final access = context.watch<RoleAccessProvider>();
+    final kind = ModuleKind.inspection;
+
+    if (!access.loaded || access.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (!access.canCreate(kind)) {
+      return AccessDeniedPanel(
+        accessTitle: access.deniedTitle(
+          kind: kind,
+          action: RoleAccessAction.create,
+        ),
+        categoryHint: kind.accessCategory,
+        showBack: false,
+      );
+    }
+
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(

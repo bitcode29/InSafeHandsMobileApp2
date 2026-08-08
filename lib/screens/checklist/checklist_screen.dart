@@ -4,8 +4,11 @@ import 'package:insafehands/config/app_layout.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
 import 'package:insafehands/models/module_kind.dart';
+import 'package:insafehands/providers/role_access_provider.dart';
+import 'package:insafehands/widgets/access_denied_panel.dart';
 import 'package:insafehands/widgets/app_metric_card.dart';
 import 'package:insafehands/widgets/submission_history_view.dart';
+import 'package:provider/provider.dart';
 
 /// Checklist with Submission History + Create New tabs (Auth0App layout).
 class ChecklistScreen extends StatefulWidget {
@@ -88,28 +91,53 @@ class _ChecklistScreenState extends State<ChecklistScreen>
   }
 }
 
-class _CreateNewTab extends StatelessWidget {
+class _CreateNewTab extends StatefulWidget {
   const _CreateNewTab({required this.modules});
 
   final List<ModuleKind> modules;
 
   @override
+  State<_CreateNewTab> createState() => _CreateNewTabState();
+}
+
+class _CreateNewTabState extends State<_CreateNewTab> {
+  ModuleKind? _deniedKind;
+
+  @override
   Widget build(BuildContext context) {
+    final access = context.watch<RoleAccessProvider>();
+
+    if (_deniedKind != null) {
+      return AccessDeniedPanel(
+        accessTitle: access.deniedTitle(
+          kind: _deniedKind!,
+          action: RoleAccessAction.create,
+        ),
+        categoryHint: _deniedKind!.accessCategory,
+        onBack: () => setState(() => _deniedKind = null),
+      );
+    }
+
     return Column(
       children: [
-        // Same top icon style on Create New — tap opens create form.
         Expanded(
           child: GridView.builder(
             padding: AppLayout.pageGrid,
             gridDelegate: AppLayout.moduleGrid(),
-            itemCount: modules.length,
+            itemCount: widget.modules.length,
             itemBuilder: (context, index) {
-              final kind = modules[index];
+              final kind = widget.modules[index];
               return AppMetricCard(
                 icon: kind.icon,
                 label: kind.shortName,
                 iconStyle: AppMetricIconStyle.yellowCircle,
-                onTap: () => context.go(kind.createRoute),
+                onTap: () {
+                  if (access.loaded && !access.canCreate(kind)) {
+                    setState(() => _deniedKind = kind);
+                    return;
+                  }
+                  context.go(kind.createRoute);
+                },
               );
             },
           ),

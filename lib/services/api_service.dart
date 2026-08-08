@@ -338,6 +338,17 @@ class ApiService {
     return _listResponse(response);
   }
 
+  /// Role matrix for APK — MobileWeb `UserRoleAccess/getApkRolesByUser/{userId}`.
+  Future<ApiResponse<List<Map<String, dynamic>>>> getApkRolesByUser(
+    int userId,
+  ) async {
+    final response = await _client.get(
+      _uri(AppConfig.apkRolesByUser(userId)),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+    );
+    return _listResponse(response);
+  }
+
   /// Field Service checkpoints master — MobileWeb `CheckList`.
   Future<ApiResponse<List<Map<String, dynamic>>>> getCheckLists() async {
     final response = await _client.get(

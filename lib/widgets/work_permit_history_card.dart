@@ -185,11 +185,12 @@ class WorkPermitHistoryCard extends StatelessWidget {
         return AppColors.danger;
       case 'Closure is approved':
         return const Color(0xFF2E7D32);
-      case 'Modify':
       case 'Edit':
         return AppColors.brandBlue;
+      case 'View':
+        return const Color(0xFF2E7D32);
       default:
-        return AppColors.brandBlue; // View
+        return AppColors.brandBlue;
     }
   }
 
@@ -206,7 +207,6 @@ class WorkPermitHistoryCard extends StatelessWidget {
 
   IconData _actionIcon(String label) {
     switch (label) {
-      case 'Modify':
       case 'Edit':
         return Icons.edit_outlined;
       case 'Pending For Approval':

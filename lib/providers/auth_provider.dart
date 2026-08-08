@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:insafehands/models/user.dart';
 import 'package:insafehands/providers/notification_provider.dart';
+import 'package:insafehands/providers/role_access_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/services/storage_service.dart';
 
@@ -9,16 +10,23 @@ class AuthProvider extends ChangeNotifier {
     ApiService? apiService,
     StorageService? storageService,
     NotificationProvider? notificationProvider,
+    RoleAccessProvider? roleAccessProvider,
   })  : _api = apiService ?? ApiService(),
         _storage = storageService ?? StorageService(),
-        _notifications = notificationProvider;
+        _notifications = notificationProvider,
+        _roleAccess = roleAccessProvider;
 
   final ApiService _api;
   final StorageService _storage;
   NotificationProvider? _notifications;
+  RoleAccessProvider? _roleAccess;
 
   void attachNotifications(NotificationProvider notifications) {
     _notifications = notifications;
+  }
+
+  void attachRoleAccess(RoleAccessProvider roleAccess) {
+    _roleAccess = roleAccess;
   }
 
   User? _user;
@@ -36,6 +44,10 @@ class AuthProvider extends ChangeNotifier {
     _user = await _storage.getUser();
     _initialized = true;
     notifyListeners();
+    final userId = _user?.id ?? 0;
+    if (userId > 0) {
+      await _roleAccess?.loadForUser(userId);
+    }
   }
 
   Future<bool> login(String userName) async {
@@ -49,6 +61,7 @@ class AuthProvider extends ChangeNotifier {
         _user = result.data;
         await _storage.saveUser(result.data!);
         await _notifications?.load(result.data!.id);
+        await _roleAccess?.loadForUser(result.data!.id, force: true);
         _loading = false;
         notifyListeners();
         return true;
@@ -69,6 +82,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> logout() async {
     _user = null;
     _notifications?.clear();
+    _roleAccess?.clear();
     await _storage.clear();
     notifyListeners();
   }

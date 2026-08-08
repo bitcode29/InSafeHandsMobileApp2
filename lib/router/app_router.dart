@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/providers/auth_provider.dart';
+import 'package:insafehands/providers/role_access_provider.dart';
 import 'package:insafehands/screens/checklist/checklist_screen.dart';
 import 'package:insafehands/screens/dashboard/dashboard_screen.dart';
 import 'package:insafehands/screens/field_service/create_field_service_screen.dart';
@@ -28,6 +29,31 @@ import 'package:insafehands/screens/toolbox_talk/create_toolbox_talk_screen.dart
 import 'package:insafehands/screens/walk_and_talk/create_walk_and_talk_screen.dart';
 import 'package:insafehands/screens/work_permit/approve_work_permit_screen.dart';
 import 'package:insafehands/screens/work_permit/create_work_permit_screen.dart';
+import 'package:insafehands/widgets/role_access_gate.dart';
+
+Widget _gatedCreate({
+  required ModuleKind kind,
+  required Map<String, dynamic>? initialItem,
+  required Widget child,
+}) {
+  final isEdit = ProjectUsers.asInt(initialItem?['id']) > 0;
+  final forceViewOnly = initialItem?['_viewOnly'] == true;
+  final action = forceViewOnly
+      ? RoleAccessAction.view
+      : (isEdit ? RoleAccessAction.edit : RoleAccessAction.create);
+  return RoleAccessGate(kind: kind, action: action, child: child);
+}
+
+Widget _gatedView({
+  required ModuleKind kind,
+  required Widget child,
+}) {
+  return RoleAccessGate(
+    kind: kind,
+    action: RoleAccessAction.view,
+    child: child,
+  );
+}
 
 GoRoute _moduleRoutes(ModuleKind kind) {
   return GoRoute(
@@ -44,12 +70,20 @@ GoRoute _moduleRoutes(ModuleKind kind) {
               : null;
           if (kind == ModuleKind.workPermit) {
             return NoTransitionPage(
-              child: CreateWorkPermitScreen(initialItem: initialItem),
+              child: _gatedCreate(
+                kind: kind,
+                initialItem: initialItem,
+                child: CreateWorkPermitScreen(initialItem: initialItem),
+              ),
             );
           }
           if (kind == ModuleKind.toolboxTalk) {
             return NoTransitionPage(
-              child: CreateToolboxTalkScreen(initialItem: initialItem),
+              child: _gatedCreate(
+                kind: kind,
+                initialItem: initialItem,
+                child: CreateToolboxTalkScreen(initialItem: initialItem),
+              ),
             );
           }
           if (kind == ModuleKind.walkAndTalk) {
@@ -58,26 +92,42 @@ GoRoute _moduleRoutes(ModuleKind kind) {
                 : Map<String, dynamic>.from(initialItem);
             final forceViewOnly = extra['_viewOnly'] == true;
             return NoTransitionPage(
-              child: CreateWalkAndTalkScreen(
-                initialItem: initialItem,
-                forceViewOnly: forceViewOnly,
+              child: _gatedCreate(
+                kind: kind,
+                initialItem: extra,
+                child: CreateWalkAndTalkScreen(
+                  initialItem: initialItem,
+                  forceViewOnly: forceViewOnly,
+                ),
               ),
             );
           }
           if (kind == ModuleKind.fieldService) {
             return NoTransitionPage(
-              child: CreateFieldServiceScreen(initialItem: initialItem),
+              child: _gatedCreate(
+                kind: kind,
+                initialItem: initialItem,
+                child: CreateFieldServiceScreen(initialItem: initialItem),
+              ),
             );
           }
           if (kind == ModuleKind.safetyImprovement) {
             return NoTransitionPage(
-              child: CreateSafetyImprovementScreen(initialItem: initialItem),
+              child: _gatedCreate(
+                kind: kind,
+                initialItem: initialItem,
+                child: CreateSafetyImprovementScreen(initialItem: initialItem),
+              ),
             );
           }
           return NoTransitionPage(
-            child: CreateModuleScreen(
+            child: _gatedCreate(
               kind: kind,
               initialItem: initialItem,
+              child: CreateModuleScreen(
+                kind: kind,
+                initialItem: initialItem,
+              ),
             ),
           );
         },
@@ -92,14 +142,18 @@ GoRoute _moduleRoutes(ModuleKind kind) {
             final forceViewOnly = extra['_viewOnly'] == true;
             final hasRecord = ProjectUsers.asInt(extra['id']) > 0;
             return NoTransitionPage(
-              child: CreateLotoPermitScreen(
-                activity: hasRecord
-                    ? LotoActivityArgs.fromMap(extra)
-                    : (extra.isEmpty
-                        ? null
-                        : LotoActivityArgs.fromMap(extra)),
-                initialItem: hasRecord ? extra : null,
-                forceViewOnly: forceViewOnly,
+              child: _gatedCreate(
+                kind: kind,
+                initialItem: extra,
+                child: CreateLotoPermitScreen(
+                  activity: hasRecord
+                      ? LotoActivityArgs.fromMap(extra)
+                      : (extra.isEmpty
+                          ? null
+                          : LotoActivityArgs.fromMap(extra)),
+                  initialItem: hasRecord ? extra : null,
+                  forceViewOnly: forceViewOnly,
+                ),
               ),
             );
           },
@@ -113,9 +167,13 @@ GoRoute _moduleRoutes(ModuleKind kind) {
                 ? state.extra as Map<String, dynamic>
                 : null;
             return NoTransitionPage(
-              child: ApproveWorkPermitScreen(
-                recordId: id,
-                initialItem: initialItem,
+              child: RoleAccessGate(
+                kind: kind,
+                action: RoleAccessAction.approveRejectClosure,
+                child: ApproveWorkPermitScreen(
+                  recordId: id,
+                  initialItem: initialItem,
+                ),
               ),
             );
           },
@@ -131,25 +189,40 @@ GoRoute _moduleRoutes(ModuleKind kind) {
           if (kind == ModuleKind.walkAndTalk) {
             initialItem['_viewOnly'] = true;
             return NoTransitionPage(
-              child: CreateWalkAndTalkScreen(
-                initialItem: initialItem,
-                forceViewOnly: true,
+              child: _gatedView(
+                kind: kind,
+                child: CreateWalkAndTalkScreen(
+                  initialItem: initialItem,
+                  forceViewOnly: true,
+                ),
               ),
             );
           }
           if (kind == ModuleKind.safetyImprovement) {
             return NoTransitionPage(
-              child: ShowSafetyImprovementScreen(
-                recordId: id,
-                initialItem: initialItem,
+              child: RoleAccessGate(
+                kind: kind,
+                action: RoleAccessAction.view,
+                anyOf: const [
+                  RoleAccessAction.view,
+                  RoleAccessAction.edit,
+                  RoleAccessAction.approveReject,
+                ],
+                child: ShowSafetyImprovementScreen(
+                  recordId: id,
+                  initialItem: initialItem,
+                ),
               ),
             );
           }
           return NoTransitionPage(
-            child: ModuleViewScreen(
+            child: _gatedView(
               kind: kind,
-              recordId: id,
-              initialItem: initialItem,
+              child: ModuleViewScreen(
+                kind: kind,
+                recordId: id,
+                initialItem: initialItem,
+              ),
             ),
           );
         },
@@ -225,7 +298,11 @@ GoRouter createAppRouter(AuthProvider auth) {
                       ? state.extra as Map<String, dynamic>
                       : null;
                   return NoTransitionPage(
-                    child: CreateNearMissScreen(initialItem: initialItem),
+                    child: _gatedCreate(
+                      kind: ModuleKind.nearMiss,
+                      initialItem: initialItem,
+                      child: CreateNearMissScreen(initialItem: initialItem),
+                    ),
                   );
                 },
               ),
@@ -237,10 +314,13 @@ GoRouter createAppRouter(AuthProvider auth) {
                       ? state.extra as Map<String, dynamic>
                       : null;
                   return NoTransitionPage(
-                    child: ModuleViewScreen(
+                    child: _gatedView(
                       kind: ModuleKind.nearMiss,
-                      recordId: id,
-                      initialItem: initialItem,
+                      child: ModuleViewScreen(
+                        kind: ModuleKind.nearMiss,
+                        recordId: id,
+                        initialItem: initialItem,
+                      ),
                     ),
                   );
                 },
@@ -261,7 +341,11 @@ GoRouter createAppRouter(AuthProvider auth) {
                       ? state.extra as Map<String, dynamic>
                       : null;
                   return NoTransitionPage(
-                    child: CreateInspectionScreen(initialItem: initialItem),
+                    child: _gatedCreate(
+                      kind: ModuleKind.inspection,
+                      initialItem: initialItem,
+                      child: CreateInspectionScreen(initialItem: initialItem),
+                    ),
                   );
                 },
               ),
@@ -273,9 +357,13 @@ GoRouter createAppRouter(AuthProvider auth) {
                       ? state.extra as Map<String, dynamic>
                       : null;
                   return NoTransitionPage(
-                    child: ApproveInspectionScreen(
-                      recordId: id,
-                      initialItem: initialItem,
+                    child: RoleAccessGate(
+                      kind: ModuleKind.inspection,
+                      action: RoleAccessAction.approveReject,
+                      child: ApproveInspectionScreen(
+                        recordId: id,
+                        initialItem: initialItem,
+                      ),
                     ),
                   );
                 },
@@ -288,10 +376,13 @@ GoRouter createAppRouter(AuthProvider auth) {
                       ? state.extra as Map<String, dynamic>
                       : null;
                   return NoTransitionPage(
-                    child: ModuleViewScreen(
+                    child: _gatedView(
                       kind: ModuleKind.inspection,
-                      recordId: id,
-                      initialItem: initialItem,
+                      child: ModuleViewScreen(
+                        kind: ModuleKind.inspection,
+                        recordId: id,
+                        initialItem: initialItem,
+                      ),
                     ),
                   );
                 },

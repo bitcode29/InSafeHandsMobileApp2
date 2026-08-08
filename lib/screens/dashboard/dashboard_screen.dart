@@ -177,7 +177,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         color: AppColors.brandBlue,
                         onRefresh: _loadDashboard,
                         child: GridView.builder(
-                          padding: AppLayout.pageGrid,
+                          padding: const EdgeInsets.fromLTRB(
+                            AppLayout.horizontalLeft,
+                            8,
+                            AppLayout.horizontalRight,
+                            24,
+                          ),
                           physics: const AlwaysScrollableScrollPhysics(),
                           gridDelegate: AppLayout.dashboardGrid(),
                           itemCount: metrics.length,
@@ -231,11 +236,12 @@ class _DashboardIconTabBar extends StatelessWidget {
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(
         AppLayout.horizontalLeft,
-        12,
+        6,
         AppLayout.horizontalRight,
-        10,
+        4,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < labels.length; i++)
             Expanded(
@@ -276,7 +282,7 @@ class _DashboardIconTab extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -298,29 +304,21 @@ class _DashboardIconTab extends StatelessWidget {
                         : AppColors.brandBlue.withValues(alpha: 0.55),
                   ),
                 ),
-                AnimatedCrossFade(
-                  duration: const Duration(milliseconds: 180),
-                  crossFadeState: selected
-                      ? CrossFadeState.showFirst
-                      : CrossFadeState.showSecond,
-                  firstChild: Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        height: 1.15,
-                        color: AppColors.brandBlue.withValues(alpha: 0.9),
-                      ),
+                if (selected) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                      color: AppColors.brandBlue.withValues(alpha: 0.9),
                     ),
                   ),
-                  secondChild:
-                      const SizedBox(width: double.infinity, height: 0),
-                ),
+                ],
               ],
             ),
           ),
@@ -359,7 +357,7 @@ class _DashboardHeader extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(20, 4, 12, 14),
+      padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -416,7 +414,7 @@ class _DashboardHeader extends StatelessWidget {
             ],
           ),
           if (greetingName.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             Text(
               'Hi, $greetingName',
               style: TextStyle(
@@ -590,8 +588,8 @@ class _EmptyDashboard extends StatelessWidget {
       color: AppColors.brandBlue,
       onRefresh: onRefresh,
       child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
         children: [
-          const SizedBox(height: 100),
           Center(
             child: Container(
               width: 72,

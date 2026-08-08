@@ -46,3 +46,4 @@ app.*.map.json
 
 # Local APK builds
 *.apk
+!releases/*.apk

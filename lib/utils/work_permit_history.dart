@@ -76,7 +76,7 @@ class WorkPermitHistory {
     final closerSeStatus = ProjectUsers.asInt(item['closerSEStatus']);
     final closerEhsStatus = ProjectUsers.asInt(item['closerEHSInchargeStatus']);
 
-    if (status <= 1 && seId == userId) return 'Modify';
+    if (status <= 1 && seId == userId) return 'Edit';
     if (status == 5) return 'Pending For Closure';
     if (status == 2 || status == 4 || status == 8) return 'Rejected';
     if (status <= 1 && siStatus != 2 && siId == userId) {

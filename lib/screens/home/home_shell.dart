@@ -38,6 +38,28 @@ class HomeShell extends StatelessWidget {
     return null;
   }
 
+  bool _isNestedRoute(String location) {
+    return location.contains('/create') ||
+        location.contains('/view/') ||
+        location.contains('/approve/') ||
+        location.contains('/create-loto') ||
+        (location.startsWith('/home/notifications') &&
+            location != '/home/notifications');
+  }
+
+  String? _nestedBackTarget(String location) {
+    for (final kind in _checklistModules) {
+      if (location.startsWith('${kind.listRoute}/') ||
+          location == kind.listRoute) {
+        return kind.postSaveRoute;
+      }
+    }
+    if (location.startsWith('/home/incident')) return '/home/incident';
+    if (location.startsWith('/home/inspections')) return '/home/inspections';
+    if (location.startsWith('/home/notifications')) return '/home/dashboard';
+    return null;
+  }
+
   int _footerIndex(String location) {
     if (location.startsWith('/home/incident') ||
         location.contains('near-miss')) {
@@ -219,6 +241,8 @@ class HomeShell extends StatelessWidget {
     final footerIndex = _footerIndex(location);
     final title = _appBarTitle(location);
     final hubModule = _moduleHubAt(location);
+    final showBack = hubModule != null || _isNestedRoute(location);
+    final backTarget = _nestedBackTarget(location);
 
     return Scaffold(
       backgroundColor: AppColors.cream,
@@ -231,10 +255,20 @@ class HomeShell extends StatelessWidget {
                   color: AppColors.brandBlack,
                 ),
               ),
-        leading: hubModule != null
+        leading: showBack
             ? IconButton(
-                tooltip: 'Back to list',
-                onPressed: () => context.go(hubModule.postSaveRoute),
+                tooltip: 'Back',
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                    return;
+                  }
+                  if (backTarget != null) {
+                    context.go(backTarget);
+                    return;
+                  }
+                  context.go('/home/checklist');
+                },
                 icon: const Icon(Icons.arrow_back_rounded),
               )
             : Builder(

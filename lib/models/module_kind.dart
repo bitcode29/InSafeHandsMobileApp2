@@ -376,18 +376,23 @@ extension ModuleKindX on ModuleKind {
   /// Creator id used for delete permission (MobileWeb history delete rules).
   int historyCreatorId(Map<String, dynamic> item) {
     return switch (this) {
+      // Suggestion / Near Miss: `issuedId == userData.id`
       ModuleKind.suggestion || ModuleKind.nearMiss =>
         ProjectUsers.asInt(item['issuedId'] ?? item['issuedBy']),
+      // SIS: `assuedUserId == userData.id`
       ModuleKind.safetyImprovement =>
         ProjectUsers.asInt(item['assuedUserId'] ?? item['issuedBy']),
+      // Work Permit: `closerId == userData.id`
       ModuleKind.workPermit => ProjectUsers.asInt(
-          item['issuedBy'] ?? item['seId'] ?? item['closerId'],
+          item['closerId'] ?? item['issuedBy'] ?? item['seId'],
         ),
+      // TBT / W&T / FSE / Inspection: `issuedBy == userData.id`
       _ => ProjectUsers.asInt(item['issuedBy'] ?? item['issuedId']),
     };
   }
 
-  /// Only the record creator can delete from submission history.
+  /// Only the record creator can delete from submission history
+  /// (and only when the role also has Delete — gated by callers).
   bool canDeleteHistory(Map<String, dynamic> item, int userId) {
     if (userId <= 0) return false;
     final creatorId = historyCreatorId(item);

@@ -8,10 +8,12 @@ import 'package:insafehands/models/loto_form_state.dart';
 import 'package:insafehands/models/module_kind.dart';
 import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/providers/auth_provider.dart';
+import 'package:insafehands/providers/role_access_provider.dart';
 import 'package:insafehands/services/api_service.dart';
 import 'package:insafehands/utils/loto_permit_util.dart';
 import 'package:insafehands/utils/project_users.dart';
 import 'package:insafehands/utils/submission_history_refresh.dart';
+import 'package:insafehands/widgets/access_denied_panel.dart';
 import 'package:insafehands/widgets/app_confirm_dialog.dart';
 import 'package:insafehands/widgets/app_snack.dart';
 import 'package:insafehands/widgets/module_icon_strip.dart';
@@ -58,6 +60,7 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
   int _page = 1;
   int _loadToken = 0;
   String? _error;
+  bool _roleAccessReadySeen = false;
 
   @override
   void initState() {
@@ -142,6 +145,17 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
     }
 
     final kind = _selected;
+    final access = context.read<RoleAccessProvider>();
+    if (access.loaded && !access.canView(kind)) {
+      setState(() {
+        _loading = false;
+        _loadingMore = false;
+        _items = [];
+        _error = null;
+      });
+      return;
+    }
+
     final token = ++_loadToken;
     final searchTerm = _searchController.text.trim();
 
@@ -299,23 +313,23 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
     return _selected.title;
   }
 
+  String _firstNonEmpty(Map<String, dynamic> item, List<String> keys) {
+    for (final key in keys) {
+      final value = item[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty && value != 'null' && value != '0') return value;
+    }
+    return '-';
+  }
+
   String _cardLocation(Map<String, dynamic> item) {
     if (_selected == ModuleKind.toolboxTalk) {
-      return item['company']?.toString().trim().isNotEmpty == true
-          ? item['company'].toString()
-          : '-';
+      return _firstNonEmpty(item, const ['company']);
     }
     if (_selected == ModuleKind.fieldService) {
       if (LotoFormState.isLotoRecord(item)) {
-        final area = item['area']?.toString().trim() ?? '';
-        final equipment = item['equipment']?.toString().trim() ?? '';
-        if (area.isNotEmpty) return area;
-        if (equipment.isNotEmpty) return equipment;
-        return '-';
+        return _firstNonEmpty(item, const ['area', 'equipment']);
       }
-      return item['siteName']?.toString().trim().isNotEmpty == true
-          ? item['siteName'].toString()
-          : '-';
+      return _firstNonEmpty(item, const ['siteName']);
     }
     if (_selected == ModuleKind.walkAndTalk) {
       final type = ChecklistConstants.labelForValue(
@@ -335,7 +349,27 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
       }
       return type;
     }
-    return item['location']?.toString() ?? '-';
+    // Near Miss web list shows projectName under the location icon when
+    // location is blank; keep location preferred when present.
+    if (_selected == ModuleKind.nearMiss) {
+      return _firstNonEmpty(item, const [
+        'location',
+        'projectName',
+        'siteName',
+      ]);
+    }
+    return _firstNonEmpty(item, const ['location', 'projectName']);
+  }
+
+  String _cardInitiatedBy(Map<String, dynamic> item) {
+    return _firstNonEmpty(item, const [
+      'issuedUserName',
+      'issuedName',
+      'assuedUserName',
+      'createdUserName',
+      'createdBy',
+      'seName',
+    ]);
   }
 
   String _cardId(Map<String, dynamic> item) {
@@ -344,12 +378,14 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
     return item['id']?.toString() ?? '-';
   }
 
+  /// MobileWeb: `isShowDeleteBtn` (role Delete) + creator == current user.
   bool _canDeleteItem(Map<String, dynamic> item, int? userId) {
-    if (userId == null) return false;
-    if (_selected != ModuleKind.fieldService) {
-      return _selected.canDeleteHistory(item, userId);
-    }
-    if (LotoFormState.isLotoRecord(item)) {
+    if (userId == null || userId <= 0) return false;
+    final access = context.read<RoleAccessProvider>();
+    if (!access.loaded || !access.canDelete(_selected)) return false;
+
+    if (_selected == ModuleKind.fieldService &&
+        LotoFormState.isLotoRecord(item)) {
       final creator = ProjectUsers.asInt(
         item['createdUserId'] ?? item['createdBy'] ?? item['issuedBy'],
       );
@@ -468,7 +504,20 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
   @override
   Widget build(BuildContext context) {
     final userId = context.watch<AuthProvider>().user?.id;
+    final access = context.watch<RoleAccessProvider>();
     final filtered = _filtered;
+    final rolesPending = !access.loaded || access.loading;
+    final canView = access.loaded && access.canView(_selected);
+    final canCreate = access.loaded && access.canCreate(_selected);
+
+    if (access.loaded && !_roleAccessReadySeen) {
+      _roleAccessReadySeen = true;
+      if (canView) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _load(reset: true);
+        });
+      }
+    }
 
     return Column(
       children: [
@@ -477,6 +526,20 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
           selected: _selected,
           onSelected: _onModuleSelected,
         ),
+        if (rolesPending)
+          const Expanded(child: Center(child: CircularProgressIndicator()))
+        else if (!canView)
+          Expanded(
+            child: AccessDeniedPanel(
+              accessTitle: access.deniedTitle(
+                kind: _selected,
+                action: RoleAccessAction.view,
+              ),
+              categoryHint: _selected.accessCategory,
+              showBack: false,
+            ),
+          )
+        else ...[
         Padding(
           padding: AppLayout.searchRow,
           child: Row(
@@ -511,7 +574,9 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                   ),
                 ),
               ),
-              if (widget.showCreateButton && widget.onCreate != null) ...[
+              if (widget.showCreateButton &&
+                  widget.onCreate != null &&
+                  canCreate) ...[
                 const SizedBox(width: 8),
                 Material(
                   color: AppColors.brandYellow,
@@ -601,18 +666,7 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                                         item['acceptorName']?.toString() ??
                                         '-')
                                     : _selected.initiatedForLabel(item),
-                                initiatedBy: _selected == ModuleKind.toolboxTalk
-                                    ? (item['issuedUserName']?.toString().trim().isNotEmpty ==
-                                            true
-                                        ? item['issuedUserName'].toString()
-                                        : item['issuedName']?.toString() ??
-                                            item['assuedUserName']?.toString() ??
-                                            '-')
-                                    : (item['issuedName']?.toString() ??
-                                        item['assuedUserName']?.toString() ??
-                                        item['createdUserName']?.toString() ??
-                                        item['createdBy']?.toString() ??
-                                        '-'),
+                                initiatedBy: _cardInitiatedBy(item),
                                 status: actionLabel == null
                                     ? _selected.historyStatusLabel(item)
                                     : null,
@@ -633,21 +687,12 @@ class _SubmissionHistoryViewState extends State<SubmissionHistoryView> {
                           ),
                         ),
         ),
+        ],
       ],
     );
   }
 
   Color _historyActionColorForItem(String label, Map<String, dynamic> item) {
-    // MobileWeb Walk & Talk / TBT / Suggestion: unread = primary, read = success.
-    if (_selected == ModuleKind.walkAndTalk ||
-        _selected == ModuleKind.toolboxTalk ||
-        _selected == ModuleKind.suggestion) {
-      final isRead = item['isRead'] == true ||
-          item['isRead'] == 1 ||
-          item['isRead']?.toString().toLowerCase() == 'true';
-      if (isRead) return const Color(0xFF2E7D32);
-      return AppColors.brandBlue;
-    }
     return _historyActionColorStatic(label);
   }
 }
@@ -658,6 +703,7 @@ Color _historyActionColorStatic(String label) {
   if (key.contains('approved')) return const Color(0xFF2E7D32);
   if (key.contains('rejected')) return AppColors.danger;
   if (key == 'edit' || key.startsWith('raised')) return AppColors.brandBlue;
+  if (key == 'view') return const Color(0xFF2E7D32);
   return AppColors.brandBlue;
 }
 
