@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class StorageService {
   static const _userKey = 'User';
+  static const _useProductionApiKey = 'useProductionApi';
 
   Future<void> saveUser(User user) async {
     final prefs = await SharedPreferences.getInstance();
@@ -23,8 +24,20 @@ class StorageService {
     }
   }
 
+  /// Persisted API environment. Defaults to [defaultValue] (production).
+  Future<bool> getUseProductionApi({bool defaultValue = true}) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_useProductionApiKey) ?? defaultValue;
+  }
+
+  Future<void> setUseProductionApi(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_useProductionApiKey, value);
+  }
+
+  /// Clears the saved session user only — keeps API environment preference.
   Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    await prefs.remove(_userKey);
   }
 }

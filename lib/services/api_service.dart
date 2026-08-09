@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:insafehands/config/api_environment.dart';
 import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/models/user.dart';
 
@@ -33,17 +34,21 @@ class ApiService {
 
   final http.Client _client;
 
-  Uri _uri(String path) => Uri.parse('${AppConfig.apiUrl}$path');
+  Uri _uri(String path) => Uri.parse('${ApiEnvironment.instance.apiUrl}$path');
 
-  Future<ApiResponse<User>> login(String userName) async {
+  Future<ApiResponse<User>> login(
+    String userName, {
+    String ssdToken = '',
+    String deviceIp = '',
+  }) async {
     final response = await _client.post(
       _uri(AppConfig.userLoginUrl),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'userName': userName.toLowerCase().trim(),
         'password': '',
-        'ssdToken': '',
-        'deviceIp': '',
+        'ssdToken': ssdToken,
+        'deviceIp': deviceIp,
       }),
     );
 

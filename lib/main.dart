@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:insafehands/config/api_environment.dart';
 import 'package:insafehands/config/app_config.dart';
 import 'package:insafehands/config/app_theme.dart';
 import 'package:insafehands/config/app_typography.dart';
@@ -7,11 +8,14 @@ import 'package:insafehands/providers/auth_provider.dart';
 import 'package:insafehands/providers/notification_provider.dart';
 import 'package:insafehands/providers/role_access_provider.dart';
 import 'package:insafehands/router/app_router.dart';
+import 'package:insafehands/services/microsoft_auth_service.dart';
 import 'package:insafehands/widgets/app_snack.dart';
 import 'package:provider/provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await ApiEnvironment.instance.load();
 
   final notifications = NotificationProvider();
   final roleAccess = RoleAccessProvider();
@@ -19,6 +23,11 @@ Future<void> main() async {
     notificationProvider: notifications,
     roleAccessProvider: roleAccess,
   );
+
+  if (AppConfig.useMicrosoftOAuth) {
+    auth.attachMicrosoftAuth(MicrosoftAuthService());
+  }
+
   await auth.bootstrap();
   if (auth.user != null) {
     await notifications.load(auth.user!.id);
@@ -59,6 +68,7 @@ class _InSafeHandsAppState extends State<InSafeHandsApp> {
         ChangeNotifierProvider.value(value: widget.auth),
         ChangeNotifierProvider.value(value: widget.notifications),
         ChangeNotifierProvider.value(value: widget.roleAccess),
+        ChangeNotifierProvider.value(value: ApiEnvironment.instance),
       ],
       child: MaterialApp.router(
         title: AppConfig.appName,

@@ -231,8 +231,12 @@ GoRoute _moduleRoutes(ModuleKind kind) {
   );
 }
 
-GoRouter createAppRouter(AuthProvider auth) {
+GoRouter createAppRouter(
+  AuthProvider auth, {
+  GlobalKey<NavigatorState>? navigatorKey,
+}) {
   return GoRouter(
+    navigatorKey: navigatorKey,
     initialLocation: '/',
     refreshListenable: auth,
     redirect: (context, state) {
