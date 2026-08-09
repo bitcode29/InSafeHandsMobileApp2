@@ -21,9 +21,17 @@ InSafeHandsWebApp/InSafeHands
 
 ## API
 
+Base URL is configured in one place:
+
+`lib/config/app_config.dart` → `AppConfig.apiBaseUrl`
+
+Current value:
+
 ```
 https://unmgk76c52gzabgnonvcfufaim0tsxfq.lambda-url.us-east-1.on.aws/api/
 ```
+
+All network calls go through `ApiService`, which prefixes endpoint paths with that base URL.
 
 ## Run
 

@@ -1,17 +1,33 @@
-/// API and app configuration — display name matches Auth0App (InSafeHands).
+/// Central app + API configuration.
+///
+/// Change the API host only here ([apiBaseUrl]). Relative endpoint paths below
+/// are appended by [ApiService] — do not hardcode the full host elsewhere.
 class AppConfig {
   AppConfig._();
 
   static const String appName = 'InSafeHands';
   static const String welcomeTitle = 'IN Safe Hands';
-  static const String appVersion = '1.0.1.3';
+
+  /// Keep in sync with `pubspec.yaml` `version` (use dots for display).
+  static const String appVersion = '1.0.2.4';
   static String get versionLabel => 'Version $appVersion';
 
-  /// EHS Test Site API
-  static const String apiUrl =
+  // ---------------------------------------------------------------------------
+  // Base URL — single source of truth for the API host
+  // ---------------------------------------------------------------------------
+
+  /// EHS Test Site API root (must end with `/api/`).
+  static const String apiBaseUrl =
       'https://unmgk76c52gzabgnonvcfufaim0tsxfq.lambda-url.us-east-1.on.aws/api/';
 
+  /// Alias used throughout the app — always prefer this over a raw URL string.
+  static const String apiUrl = apiBaseUrl;
+
   static const bool isOnMfa = false;
+
+  // ---------------------------------------------------------------------------
+  // Relative endpoint paths (joined onto [apiUrl] by ApiService)
+  // ---------------------------------------------------------------------------
 
   static const String userLoginUrl = 'User/WebLogin';
   static const String dashboardUrl = 'Dashboard/apkdashboard';
